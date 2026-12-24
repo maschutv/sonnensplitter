@@ -1,0 +1,77 @@
+// Absprachen zwischen Gastgeber und Gast als kleine JSON-Nachrichten { t: Art, ... }.
+//
+// Für jede Art steht hier, welche Felder sie hat und was darin erlaubt ist. `lies` liefert ein neues Objekt nur mit
+// diesen Feldern oder null. Der Rest des Spiels sieht nie, was die Gegenseite wirklich geschickt hat.
+
+import { DAUERHAFT, FAEHIGKEITEN, PASSIVE, MAX_STUFE } from '../daten/ausbau.js';
+import { HELDEN } from '../daten/helden.js';
+import { LEVEL, MODI, tagesprobe } from '../daten/modi.js';
+import { WELTEN } from '../daten/welten.js';
+import { saubererText, NAME_MAX } from '../core/text.js';
+
+/** Bei jeder Änderung an Nachrichten, Abbild oder Spielwerten erhöhen: Nur gleiche Fassungen spielen zusammen. */
+export const FASSUNG = 1;
+export const SITZE = 4;
+
+const FALSCH = Symbol('falsch');
+const ganz = (a, b) => (w) => (Number.isInteger(w) && w >= a && w <= b ? w : FALSCH);
+const zahl = (a, b) => (w) => (typeof w === 'number' && w >= a && w <= b ? w : FALSCH);
+const janein = (w) => (typeof w === 'boolean' ? w : FALSCH);
+const eins = (werte) => (w) => (werte.includes(w) ? w : FALSCH);
+const text = (max) => (w) => (typeof w === 'string' && w.length <= max * 4 ? saubererText(w, max) : FALSCH);
+const oder = (f, ersatz) => (w) => (w === undefined || w === null ? ersatz : f(w));
+const liste = (f, max) => (w) => { if (!Array.isArray(w) || w.length > max) return FALSCH; const aus = w.map(f); return aus.includes(FALSCH) ? FALSCH : aus; };
+const objekt = (felder) => (w) => {
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return FALSCH;
+  const aus = {};
+  for (const k in felder) { aus[k] = felder[k](Object.hasOwn(w, k) ? w[k] : undefined); if (aus[k] === FALSCH) return FALSCH; }
+  return aus;
+};
+/** Zuordnung mit bekannten Schlüsseln, z. B. { klingen: 3 }. */
+const karte = (schluessel, f) => (w) => {
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return FALSCH;
+  const aus = {};
+  for (const k of schluessel) if (Object.hasOwn(w, k)) { aus[k] = f(w[k]); if (aus[k] === FALSCH) return FALSCH; }
+  return aus;
+};
+
+const held = eins(HELDEN.map((h) => h.id)), nr = ganz(0, SITZE - 1), weg = oder(eins(['a', 'b']), null);
+const name = (w) => { const t = text(NAME_MAX)(w); return t === FALSCH ? t : t || 'Namenlos'; };
+const KOENNEN = ['held', 'q', 'r', ...Object.keys(FAEHIGKEITEN)];
+const gekauft = (w) => { const k = karte(Object.keys(DAUERHAFT), ganz(0, 99))(w); if (k === FALSCH) return k; for (const id in k) k[id] = Math.min(k[id], DAUERHAFT[id].max); return k; };
+const MODUS = { level: { nr: ganz(0, LEVEL.length - 1) }, reise: {}, jagd: {}, endlos: { welt: ganz(0, WELTEN.length - 1) }, wacht: { welt: ganz(0, WELTEN.length - 1) }, tag: { datum: (w) => (typeof w === 'string' && /^\d{4}-\d\d-\d\d$/.test(w) ? w : FALSCH) } };
+const modus = (w) => {
+  if (!w || !MODI.some((m) => m.id === w.art)) return FALSCH;
+  const o = objekt(MODUS[w.art])(w); if (o === FALSCH) return o;
+  return w.art === 'tag' ? tagesprobe(o.datum) : { art: w.art, ...o }; // die Tagesprobe folgt allein aus dem Datum
+};
+const angebot = (w) => {
+  const o = objekt({ art: eins(['weg', 'evo', 'faehigkeit', 'passiv', 'gold', 'heilung']), id: eins([...KOENNEN, ...Object.keys(PASSIVE), 'gold', 'heilung']), stufe: ganz(0, MAX_STUFE), weg })(w);
+  if (o === FALSCH) return o;
+  const erlaubt = { weg: ['q', 'r'], evo: KOENNEN, faehigkeit: KOENNEN, passiv: Object.keys(PASSIVE), gold: ['gold'], heilung: ['heilung'] }[o.art];
+  return erlaubt.includes(o.id) && (o.art === 'weg') === (o.weg !== null) ? o : FALSCH;
+};
+
+const VOM_GAST = {
+  hallo: { fassung: ganz(0, 1e6), name, held, gekauft }, held: { held },
+  geladen: { lauf: ganz(0, 255), abschnitt: ganz(0, 9) }, karte: { hand: ganz(0, 1e6), i: ganz(0, 2) }, mische: { hand: ganz(0, 1e6) }, auslosen: { hand: ganz(0, 1e6) }, pause: { an: janein }, tschuess: {},
+};
+const VOM_GASTGEBER = {
+  abgelehnt: { grund: eins(['fassung', 'voll', 'laeuft']) },
+  raum: { sitze: liste(objekt({ name, held }), SITZE), modus, du: nr },
+  start: { lauf: ganz(0, 255), seed: ganz(0, 1e9), modus, spieler: liste(objekt({ name, held, gekauft }), SITZE), du: nr },
+  abschnitt: { lauf: ganz(0, 255), nr: ganz(0, 9) }, los: {},
+  ausbau: { nr, faehigkeiten: karte(KOENNEN, ganz(0, MAX_STUFE)), wege: objekt({ q: weg, r: weg }), passive: karte(Object.keys(PASSIVE), ganz(0, MAX_STUFE)), evo: karte(KOENNEN, janein) },
+  hand: { hand: ganz(0, 1e6), art: eins(['start', 'stufe', 'segen']), angebote: liste(angebot, 3), startkarten: ganz(0, 99), stufe: ganz(0, 999), neuMischen: ganz(0, 99), rest: zahl(0, 600) },
+  wartet: { nrn: liste(nr, SITZE) }, weiter: {}, pause: { von: oder(nr, null) }, verlaesst: { nr }, fertig: {},
+  ende: { sieg: janein, abgebrochen: janein, quellen: karte([...Object.keys(FAEHIGKEITEN), 'held', 'q', 'r', 'gift', 'brand', 'sonst', 'hagel'], zahl(0, 1e12)), schaden: liste(zahl(0, 1e12), SITZE), rausch: ganz(0, 1e7), stufe: ganz(0, 999) },
+  zumRaum: {}, tschuess: {},
+};
+
+const leser = (arten) => (o) => {
+  if (!o || typeof o.t !== 'string' || !Object.hasOwn(arten, o.t)) return null;
+  const aus = objekt(arten[o.t])(o);
+  return aus === FALSCH ? null : { t: o.t, ...aus };
+};
+export const liesVomGast = leser(VOM_GAST);
+export const liesVomGastgeber = leser(VOM_GASTGEBER);

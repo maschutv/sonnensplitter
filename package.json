@@ -1,0 +1,53 @@
+{
+  "name": "sonnensplitter",
+  "productName": "Sonnensplitter",
+  "version": "1.2.0",
+  "description": "Sonnensplitter – ein 3D-Actionspiel gegen die Nacht",
+  "main": "main.js",
+  "private": true,
+  "author": "Sonnensplitter",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable",
+    "test": "node --test \"test/*.test.*\"",
+    "balance": "node tools/balance.mjs"
+  },
+  "build": {
+    "appId": "de.sonnensplitter.spiel",
+    "productName": "Sonnensplitter",
+    "files": [
+      "main.js",
+      "protocol.js",
+      "aktualisierung.js",
+      "preload.cjs",
+      "game/**/*",
+      "!game/js/package.json",
+      "build/icon.ico"
+    ],
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "portable",
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "Sonnensplitter.exe"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    }
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  }
+}

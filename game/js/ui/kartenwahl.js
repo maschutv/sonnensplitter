@@ -1,0 +1,74 @@
+// Karten beim Aufstieg. Jeder Spieler hat seine eigene Hand; im Koop liegen alle Hände nebeneinander
+// und jeder wählt mit seinem eigenen Gerät, ohne auf die anderen zu warten.
+
+import { FAEHIGKEITEN, PASSIVE, MAX_STUFE } from '../daten/ausbau.js';
+import { SPIELERFARBEN } from '../grafik/darstellung.js';
+import { beschrifte, beschrifteWeg, beschrifteEvo } from './beschriftung.js';
+import { setzeSymbol, neu, punkte } from './symbole.js';
+
+const SPERRE = 450; // ms: Wer beim Aufploppen noch eine Taste drückt, wählt nicht aus Versehen
+
+export class Kartenwahl {
+  constructor(feld) { this.feld = feld; this.haende = []; }
+
+  /** Legt für jeden Spieler eine leere Hand an. */
+  oeffne(spieler) {
+    this.warten = '';
+    document.activeElement?.blur();
+    this.feld.className = `haende h${spieler.length}`;
+    this.haende = spieler.map((s) => { const el = neu('div', 'hand'); el.style.setProperty('--held', SPIELERFARBEN[s.nr]); return { s, el, angebote: null, i: 0, seit: 0, tu: null }; });
+    this.feld.replaceChildren(...this.haende.map((h) => h.el));
+  }
+
+  hand(nr) { return this.haende.find((h) => h.s.nr === nr); }
+
+  /** hand: siehe spiel/austeilung.js; tu: { nimm(nummer), mische(), auslosen() } */
+  zeige(s, { art, angebote, stufe, startkarten: uebrig, neuMischen, rest }, tu) {
+    const h = this.hand(s.nr), koop = this.haende.length > 1;
+    Object.assign(h, { angebote, tu, i: 0, seit: performance.now() });
+    const kopf = neu('header'), titel = art === 'segen' ? 'Sonnensegen' : art === 'start' ? 'Deine Ausrüstung' : `Stufe ${stufe}`;
+    const text = art === 'segen' ? 'Ein Geschenk des Lichts.' : art === 'start' ? (uebrig ? `Noch ${uebrig + 1} Karten vor dem Aufbruch.` : 'Die letzte Karte vor dem Aufbruch.') : koop ? '' : 'Wähle eine Karte mit Klick oder 1, 2, 3.';
+    kopf.append(neu('h2', '', koop ? `${s.name}: ${titel}` : titel)); if (text) kopf.append(neu('p', '', text));
+    const karten = neu('div', 'karten'); karten.append(...angebote.map((a, i) => { const k = karte(s, a); k.onclick = () => tu.nimm(i); return k; }));
+    const fuss = neu('nav', 'fuss'), mische = neu('button', 'neu', `Neu mischen (${neuMischen})`); mische.disabled = neuMischen <= 0; mische.onclick = tu.mische; fuss.append(mische);
+    if (art === 'start' && uebrig) { const los = neu('button', '', 'Rest auslosen'); los.onclick = tu.auslosen; fuss.append(los); }
+    if (rest !== undefined) { h.uhr = neu('span', 'frist'); h.bis = performance.now() + rest * 1000; fuss.append(h.uhr); }
+    h.el.classList.remove('fertig'); h.el.replaceChildren(kopf, karten, fuss); this.markiere(h);
+  }
+
+  fertig(s) { const h = this.hand(s.nr); h.angebote = null; h.uhr = null; h.el.classList.add('fertig'); h.el.replaceChildren(neu('h2', '', s.name), neu('p', '', this.warten || 'Bereit')); }
+  /** Online: auf wen gerade noch gewartet wird. */
+  wartet(namen) { this.warten = namen.length ? `Bereit. Es ${namen.length > 1 ? 'wählen' : 'wählt'} noch: ${namen.join(', ')}` : 'Bereit'; for (const h of this.haende) if (!h.angebote) this.fertig(h.s); }
+  /** Online: Restzeit der eigenen Hand. */
+  schritt() { for (const h of this.haende) if (h.uhr) { const t = `Noch ${Math.max(0, Math.ceil((h.bis - performance.now()) / 1000))} s`; if (h.uhr.textContent !== t) h.uhr.textContent = t; } }
+
+  // ---------------------------------------------------------------- Bedienung mit Tasten und Gamepad
+  markiere(h) { const n = h.angebote?.length ?? 0; [...h.el.querySelectorAll('.karte')].forEach((k, i) => k.classList.toggle('an', i === h.i && n > 0)); }
+  richtung(nr, dx) { const h = this.hand(nr); if (!h?.angebote || !dx) return; h.i = (h.i + dx + h.angebote.length) % h.angebote.length; this.markiere(h); }
+  waehle(nr, i = this.hand(nr)?.i) { const h = this.hand(nr); if (h?.angebote?.[i] && performance.now() - h.seit > SPERRE) h.tu.nimm(i); }
+  mische(nr) { const h = this.hand(nr); if (h?.angebote) h.tu.mische(); }
+}
+
+/** Was die nächste Stufe bringt. */
+function zuwachs(d, a) {
+  const f = FAEHIGKEITEN[a.id], i = a.stufe - 1; if (!f) return d.zuwachs ?? '';
+  if (!i) return `Entwickelt sich mit ${PASSIVE[f.passiv].name}.`;
+  return [`Schaden ${f.dmg[i - 1]} → ${f.dmg[i]}`, ...(f.n[i] > f.n[i - 1] ? [`Anzahl ${f.n[i - 1]} → ${f.n[i]}`] : [])].join(', ');
+}
+
+function inhalt(s, a) {
+  if (a.art === 'gold') return { symbol: ['passiv', 'vielfalt'], art: 'Vorrat', name: '15 Sonnenstaub', text: 'Für den Sonnenschrein.' };
+  if (a.art === 'heilung') return { symbol: ['passiv', 'herz'], art: 'Vorrat', name: 'Stärkung', text: 'Heilt 35 % deines Lebens.' };
+  const d = beschrifte(s.held, a.id);
+  if (a.art === 'weg') return { ...beschrifteWeg(s.held, a.id, a.weg), art: `Weg für ${d.taste}`, mehr: `Verändert ${d.name}. Gilt für den ganzen Lauf.` };
+  if (a.art === 'evo') return { ...d, ...beschrifteEvo(s.held, a.id), farbe: '#ffc23a', art: 'Entwicklung' };
+  if (a.art === 'passiv') return { ...d, art: 'Passiv' };
+  return { ...d, art: d.taste ? `Fähigkeit ${d.taste}` : a.id === 'held' ? 'Grundangriff' : a.stufe === 1 ? 'Neue Fähigkeit' : 'Fähigkeit', mehr: zuwachs(d, a) };
+}
+
+function karte(s, a) {
+  const c = inhalt(s, a), k = neu('button', a.art === 'evo' ? 'karte evo' : a.art === 'weg' ? 'karte weg' : 'karte'); if (c.farbe) k.style.setProperty('--k', c.farbe);
+  k.append(setzeSymbol(neu('div'), ...c.symbol), neu('span', 'art', c.art), neu('b', '', c.name), neu('span', '', c.text)); if (c.mehr) k.append(neu('span', 'mehr', c.mehr));
+  if (a.art === 'faehigkeit' || a.art === 'passiv') k.append(punkte(a.stufe - 1, MAX_STUFE, a.stufe));
+  return k;
+}

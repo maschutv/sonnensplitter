@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<!-- Nur eigene Dateien, keine Fremdskripte, keine Webanfragen. Online-Runden laufen über direkte, verschlüsselte Verbindungen (js/netz/). -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Sonnensplitter</title>
+<link rel="stylesheet" href="css/stil.css">
+</head>
+<body>
+<canvas id="spiel"></canvas>
+
+<div id="hud" hidden>
+  <div id="xpleiste"><i></i></div>
+  <div id="stufe">1</div>
+  <div id="ausbau"><div id="faehigkeiten"></div><div id="passive"></div></div>
+  <div id="mitte-oben"><div id="uhr">0:00</div><div id="weltname"></div>
+    <div id="boss" hidden><b></b><span></span><div class="balken"><i class="nach"></i><i class="voll"></i></div></div>
+    <div id="kristall" hidden><span>Sonnenkristall</span><div class="balken"><i class="nach"></i><i class="voll"></i></div></div></div>
+  <div id="rechts-oben"><canvas id="karte" width="170" height="170"></canvas><p><b id="kills">0</b> besiegt</p><p><b id="staub">0</b> Sonnenstaub</p></div>
+  <div id="rausch" hidden><b></b><span>Rausch</span></div>
+  <div id="ansage"></div>
+  <div id="weltkarte" hidden><small></small><h2></h2><p></p></div>
+  <div id="altarpfeil" hidden><i></i><span></span></div>
+  <div id="gruppe"></div>
+  <div id="unten">
+    <div id="held"><img id="kopf" alt=""><div><div class="balken leben"><i class="nach"></i><i class="voll"></i><span></span></div><div id="rollen"></div></div></div>
+    <div id="tasten"><div class="taste" id="t-q"><div class="symbol"></div><i></i><kbd>Q</kbd><em></em><b></b></div><div class="taste gross" id="t-r"><div class="symbol"></div><i></i><kbd>R</kbd><b></b></div></div>
+  </div>
+</div>
+
+<section id="laden" class="schirm offen"><h1>Sonnensplitter</h1><div class="balken"><i class="voll"></i></div><p id="fehler"></p></section>
+
+<section id="titel" class="schirm">
+  <div class="bildgrund"></div>
+  <div class="titelblock">
+    <h1>Sonnensplitter</h1>
+    <p>Die Sonne ist zerbrochen. Hol sie zurück, Splitter für Splitter.</p>
+    <nav><button data-zu="modi" class="haupt">Spielen</button><button data-zu="online">Online spielen</button><button data-zu="werkstatt">Sonnenschrein</button><button data-zu="hilfe">Steuerung</button><button data-zu="optionen">Einstellungen</button><button id="vollbild">Vollbild</button><button id="beenden">Beenden</button></nav>
+  </div>
+  <p id="rekord"></p>
+  <div id="update" role="status" hidden><p></p><button>Jetzt neu starten</button></div>
+</section>
+
+<section id="modi" class="schirm dunkel">
+  <div class="modiliste"></div>
+  <div class="moditafel"><h3></h3><p></p><div class="wahlfeld"></div></div>
+  <nav class="fuss"><button data-zu="titel">Zurück</button><button data-zu="helden" class="haupt">Helden wählen</button></nav>
+</section>
+
+<section id="helden" class="schirm">
+  <div class="heldentafel"><p class="rolle"></p><h2></h2><p class="text"></p><div class="sterne"></div><ul class="koennen"></ul></div>
+  <div class="team"></div>
+  <div class="heldenreihe"></div>
+  <nav class="fuss"><button data-zu="modi">Zurück</button><button data-zu="baum">Fertigkeitenbaum</button><button id="los" class="haupt">Aufbrechen</button><span class="wohin"></span></nav>
+</section>
+
+<section id="online" class="schirm dunkel">
+  <header><h2>Online spielen</h2><p>Bis zu vier Spieler, jeder an seinem eigenen PC.</p></header>
+  <label class="namensfeld">Dein Name <input id="o-name" type="text" autocomplete="off" placeholder="Namenlos"></label>
+  <div class="wege">
+    <div class="einstieg"><h3>Gruppe gründen</h3><p>Du lädst ein, wählst die Spielart, und dein PC rechnet das Spiel.</p><button id="gruenden" class="haupt">Gruppe gründen</button></div>
+    <div class="einstieg"><h3>Beitreten</h3><p>Füge die Einladung ein, die du bekommen hast (Strg + V).</p><textarea id="einladung" rows="4" spellcheck="false" aria-label="Einladungscode"></textarea><button id="beitreten">Beitreten</button></div>
+  </div>
+  <div class="antwortweg" hidden><h3>Schick diesen Antwortcode zurück</h3><p>Sobald der Gastgeber ihn eingefügt hat, seid ihr verbunden. Lass dieses Fenster solange offen.</p><textarea id="antwortcode" rows="4" readonly spellcheck="false" aria-label="Antwortcode"></textarea><button id="antwort-kopieren" class="haupt">Kopieren</button></div>
+  <p class="meldung" role="status"></p>
+  <p class="rat">Ihr verbindet euch direkt miteinander. Dabei sehen Mitspieler deine Internetadresse (IP), spiel also nur mit Leuten, denen du vertraust. Um diese Adresse zu ermitteln, fragt das Spiel je einen Server von Google und Cloudflare.</p>
+  <nav class="fuss"><button id="o-zurueck" class="zurueck">Zurück</button></nav>
+</section>
+
+<section id="raum" class="schirm dunkel">
+  <header><h2>Eure Gruppe</h2></header>
+  <div class="sitze"></div>
+  <div class="raumteile">
+    <div class="deinheld"><h3>Dein Held</h3><div class="heldenwahl"></div></div>
+    <div class="einladen"><button id="einladen">Mitspieler einladen</button>
+      <div class="schritte" hidden>
+        <div><p><b>1.</b> Schick diesen Code an deinen Mitspieler.</p><textarea id="code" rows="4" readonly spellcheck="false" aria-label="Einladungscode"></textarea><button id="code-kopieren" class="haupt">Kopieren</button></div>
+        <div><p><b>2.</b> Füge seine Antwort hier ein (Strg + V).</p><textarea id="antwort" rows="4" spellcheck="false" aria-label="Antwortcode"></textarea><button id="verbinden">Verbinden</button></div>
+      </div>
+    </div>
+    <p class="warten">Der Gastgeber wählt die Spielart und startet.</p>
+  </div>
+  <p class="meldung" role="status"></p>
+  <nav class="fuss"><button id="raum-weg">Gruppe verlassen</button><button id="raum-modi">Spielart ändern</button><button id="raum-los" class="haupt">Aufbrechen</button><span class="wohin"></span></nav>
+</section>
+
+<section id="werkstatt" class="schirm dunkel">
+  <header><h2>Sonnenschrein</h2><p>Dauerhafte Stärke für alle Helden. Du hast <b class="staub">0</b> Sonnenstaub.</p></header>
+  <div class="regal"></div>
+  <nav class="fuss"><button data-zu="titel">Zurück</button></nav>
+</section>
+
+<section id="baum" class="schirm dunkel">
+  <header><h2></h2><p></p></header>
+  <div class="reiter"></div>
+  <div class="aeste"></div>
+  <nav class="fuss"><button class="zurueck">Zurück</button></nav>
+</section>
+
+<section id="hilfe" class="schirm dunkel">
+  <header><h2>Steuerung</h2></header>
+  <dl>
+    <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Laufen. Pfeiltasten gehen auch.</dd>
+    <dt><kbd>Leertaste</kbd></dt><dd>Ausweichrolle: kurz unverwundbar, auch durch Geschosse hindurch.</dd>
+    <dt><kbd>Maus</kbd></dt><dd>Du greifst von selbst an. Mit gehaltener linker Taste bestimmst du die Richtung.</dd>
+    <dt><kbd>Q</kbd></dt><dd>Fähigkeit deines Helden, zielt auf den Mauszeiger. Bram springt in Laufrichtung.</dd>
+    <dt><kbd>R</kbd></dt><dd>Große Fähigkeit, sobald die Leiste voll ist. Kills laden sie auf.</dd>
+    <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt><dd>Karte beim Aufstieg wählen. Jeder Held hat seinen eigenen Fertigkeitenbaum.</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Pause.</dd>
+    <dt><kbd>Gamepad</kbd></dt><dd>Linker Stick läuft, rechter zielt. A rollt, X ist Q, Y ist R, Start ist Pause.</dd>
+    <dt><kbd>Zu zweit</kbd></dt><dd>An einer Tastatur: Pfeiltasten laufen, Umschalt rechts rollt, Punkt ist Q, Minus ist R.</dd>
+    <dt><kbd>Online</kbd></dt><dd>Jeder läuft frei. Der Pfeil am Rand zeigt zu Gefallenen, Esc hält für alle an.</dd>
+    <dt><kbd>F11</kbd></dt><dd>Vollbild an und aus, auch mit Alt + Eingabe.</dd>
+  </dl>
+  <p class="rat">Rote Flächen am Boden kündigen Angriffe an. Goldene Säulen sind Sonnenaltäre: Halte dort sieben Sekunden aus und du bekommst eine zusätzliche Karte.</p>
+  <nav class="fuss"><button class="zurueck">Zurück</button></nav>
+</section>
+
+<section id="optionen" class="schirm dunkel">
+  <header><h2>Einstellungen</h2></header>
+  <div class="regler">
+    <label for="o-vollbild">Vollbild</label><input id="o-vollbild" type="checkbox">
+    <label for="o-musik">Musik</label><input id="o-musik" type="range" min="0" max="1" step="0.05">
+    <label for="o-klang">Geräusche</label><input id="o-klang" type="range" min="0" max="1" step="0.05">
+    <label for="o-guete">Grafik</label><select id="o-guete"><option value="hoch">Hoch</option><option value="mittel">Mittel</option><option value="niedrig">Niedrig (für schwache Rechner)</option></select>
+    <label for="o-wackeln">Kamera wackelt</label><input id="o-wackeln" type="checkbox">
+    <label for="o-zahlen">Schadenszahlen</label><input id="o-zahlen" type="checkbox">
+  </div>
+  <nav class="fuss"><button class="zurueck">Zurück</button></nav>
+</section>
+
+<section id="wahl" class="schirm schleier"><div class="haende"></div></section>
+
+<section id="pause" class="schirm schleier">
+  <header><h2>Pause</h2><p></p></header><div class="werte"></div>
+  <nav class="fuss"><button id="weiter" class="haupt">Weiter</button><button data-zu="baum">Fertigkeitenbaum</button><button data-zu="optionen">Einstellungen</button><button data-zu="hilfe">Steuerung</button><button id="aufgeben">Lauf beenden</button></nav>
+</section>
+
+<section id="ende" class="schirm schleier"><header><h2></h2><p></p></header><div class="bilanz"></div><nav class="fuss"><button id="heim">Zum Titel</button><button id="zumraum" hidden>Zum Raum</button><button id="nochmal" class="haupt">Noch einmal</button><button id="naechstes" class="haupt" hidden>Nächstes Level</button></nav></section>
+<div id="blende"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

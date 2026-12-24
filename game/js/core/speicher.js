@@ -1,0 +1,90 @@
+// Spielstand und Einstellungen. Gelesene Werte werden geprüft und begrenzt: ein beschädigter
+// oder veränderter Eintrag kann das Spiel nicht aus dem Tritt bringen.
+
+import { DAUERHAFT } from '../daten/ausbau.js';
+import { HELDEN } from '../daten/helden.js';
+import { WELTEN } from '../daten/welten.js';
+import { MODI, LEVEL } from '../daten/modi.js';
+import { saubererText, NAME_MAX } from './text.js';
+
+const SCHLUESSEL = 'sonnensplitter.1';
+const GUETE = ['hoch', 'mittel', 'niedrig'];
+const zahl = (v, a, b, std) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : std);
+const ganz = (v, a, b, std) => Math.floor(zahl(v, a, b, std));
+
+const objekt = (v) => (v && typeof v === 'object' ? v : {});
+const reihe = (v, n, max) => Array.from({ length: n }, (_, i) => ganz(Array.isArray(v) ? v[i] : 0, 0, max, 0));
+
+/** Bestwerte je Spielart; 0 = noch keiner. Zeiten in Sekunden, endlos in Wellen, wacht in Prozent des Kristalls. */
+function pruefeBeste(b) {
+  const T = 86400, tag = objekt(b.tag);
+  return {
+    level: reihe(b.level, LEVEL.length, T), reise: ganz(b.reise, 0, T, 0), jagd: ganz(b.jagd, 0, T, 0), endlos: reihe(b.endlos, WELTEN.length, 1e5), wacht: reihe(b.wacht, WELTEN.length, 100),
+    tag: { datum: /^\d{4}-\d\d-\d\d$/.test(tag.datum) ? tag.datum : '', zeit: ganz(tag.zeit, 0, T, 0) },
+  };
+}
+
+/** Wie viele Level sind geschafft? Ältere Spielstände kennen nur die erreichte Welt der Reise. */
+function pruefeLevel(r) {
+  const alt = r.rekord?.siege > 0 ? 3 : ganz(r.rekord?.welt, 1, 3, 1) - 1;
+  return ganz(r.level, 0, LEVEL.length, alt);
+}
+
+/** Käufe im Sonnenschrein: nur bekannte Gaben, nur mögliche Stufen. */
+function pruefeGekauft(k) {
+  const gekauft = {};
+  for (const id in DAUERHAFT) { const n = ganz(k[id], 0, DAUERHAFT[id].max, 0); if (n) gekauft[id] = n; }
+  return gekauft;
+}
+
+export function pruefe(roh) {
+  const r = roh && typeof roh === 'object' ? roh : {}, o = r.optionen && typeof r.optionen === 'object' ? r.optionen : {}, gekauft = pruefeGekauft(objekt(r.gekauft));
+  const level = pruefeLevel(r), w = objekt(r.wahl);
+  return {
+    level, beste: pruefeBeste(objekt(r.beste)),
+    wahl: { art: MODI.some((m) => m.id === w.art) ? w.art : 'level', nr: ganz(w.nr, 0, Math.min(level, LEVEL.length - 1), Math.min(level, LEVEL.length - 1)), welt: ganz(w.welt, 0, Math.min(level, WELTEN.length - 1), 0) },
+    staub: ganz(r.staub, 0, 1e7, 0), gekauft, held: HELDEN.some((h) => h.id === r.held) ? r.held : 'bram', name: typeof r.name === 'string' ? saubererText(r.name, NAME_MAX) : '',
+    rekord: { welt: ganz(r.rekord?.welt, 0, 3, 0), kills: ganz(r.rekord?.kills, 0, 1e7, 0), siege: ganz(r.rekord?.siege, 0, 1e6, 0) }, gespielt: r.gespielt === true,
+    optionen: { musik: zahl(o.musik, 0, 1, 0.5), klang: zahl(o.klang, 0, 1, 0.7), guete: GUETE.includes(o.guete) ? o.guete : 'hoch', wackeln: o.wackeln !== false, zahlen: o.zahlen !== false, vollbild: o.vollbild === true },
+  };
+}
+
+export function lade() {
+  try { return pruefe(JSON.parse(localStorage.getItem(SCHLUESSEL))); } catch { return pruefe(null); }
+}
+export function sichere(stand) {
+  try { localStorage.setItem(SCHLUESSEL, JSON.stringify(stand)); } catch { /* Speichern nicht möglich: das Spiel läuft trotzdem */ }
+}
+
+/** Level und Welten öffnen sich der Reihe nach. */
+export const levelOffen = (stand, nr) => nr <= stand.level;
+export const weltOffen = (stand, welt) => welt <= stand.level;
+
+/**
+ * Trägt das Ergebnis eines Laufs ein. e: { sieg, zeit, welle, kristall (0 bis 1), kills, welt }
+ * Wer online bei einem Freund ein Level mitspielt, das ihm selbst noch verschlossen ist, überspringt damit nichts.
+ * Liefert { bestwert, frei }: neuer Bestwert? Nummer eines gerade geöffneten Levels oder null.
+ */
+export function verbuche(stand, modus, e) {
+  const B = stand.beste, R = stand.rekord; let bestwert = false, frei = null;
+  const setze = (o, k, wert, besser) => { if (wert > 0 && (!o[k] || besser(wert, o[k]))) { bestwert = true; o[k] = wert; } };
+  const schneller = (a, b) => a < b, mehr = (a, b) => a > b, zeit = Math.ceil(e.zeit);
+  R.kills = Math.max(R.kills, e.kills);
+  if (modus.art === 'endlos') setze(B.endlos, modus.welt, e.welle, mehr);
+  if (modus.art === 'reise') { R.welt = Math.max(R.welt, e.welt + 1); if (e.sieg) R.siege++; }
+  if (!e.sieg || (modus.art === 'level' && !levelOffen(stand, modus.nr))) return { bestwert, frei };
+  if (modus.art === 'level') {
+    if (stand.level < modus.nr + 1) { stand.level = modus.nr + 1; if (modus.nr + 1 < LEVEL.length) frei = modus.nr + 1; }
+    setze(B.level, modus.nr, zeit, schneller);
+  } else if (modus.art === 'wacht') setze(B.wacht, modus.welt, Math.ceil(e.kristall * 100), mehr);
+  else if (modus.art === 'tag') { if (B.tag.datum !== modus.datum) B.tag = { datum: modus.datum, zeit: 0 }; setze(B.tag, 'zeit', zeit, schneller); } else if (modus.art !== 'endlos') setze(B, modus.art, zeit, schneller);
+  return { bestwert, frei };
+}
+
+export const preis = (id, stufe) => Math.round(DAUERHAFT[id].preis * (1 + stufe * 0.75));
+export function kaufe(stand, id) {
+  const stufe = stand.gekauft[id] || 0;
+  if (!DAUERHAFT[id] || stufe >= DAUERHAFT[id].max || stand.staub < preis(id, stufe)) return false;
+  stand.staub -= preis(id, stufe); stand.gekauft[id] = stufe + 1;
+  return true;
+}
