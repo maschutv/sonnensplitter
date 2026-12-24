@@ -1,7 +1,7 @@
 // Eine ganze Online-Runde ohne Netz: Gastgeber und Gäste über nachgebaute Leitungen mit Verzögerung, Schwankung,
 // Verlust und vertauschter Reihenfolge. Geprüft wird, ob alle dasselbe Spiel sehen und die eigene Figur nicht springt.
 
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Gastgeber } from '../game/js/netz/gastgeber.js';
 import { Gast } from '../game/js/netz/gast.js';
@@ -60,6 +60,9 @@ function steuereGast(g, drueck) {
   if (Math.random() < 0.01) drueck.push('rolle'); if (Math.random() < 0.01) drueck.push('q'); if (p.ult >= 100) drueck.push('r');
   return ein;
 }
+
+// Fester Zufall (mulberry32): Jeder Durchlauf spielt überall dieselbe Runde, ein Fehler lässt sich also wiederholen.
+beforeEach(() => { let a = 20261224; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
 
 /** Beide Seiten zählen Boni in anderer Reihenfolge zusammen; in der letzten Stelle darf das abweichen. */
 const gerundet = (werte) => Object.fromEntries(Object.entries(werte).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(9) : v]));
