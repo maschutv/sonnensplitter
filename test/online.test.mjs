@@ -61,6 +61,8 @@ function steuereGast(g, drueck) {
   return ein;
 }
 
+/** Beide Seiten zählen Boni in anderer Reihenfolge zusammen; in der letzten Stelle darf das abweichen. */
+const gerundet = (werte) => Object.fromEntries(Object.entries(werte).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(9) : v]));
 const LEITUNGEN = { 'gute Leitung': { weg: 0.015, schwankung: 0.005, verlust: 0 }, 'schlechte Leitung': { weg: 0.07, schwankung: 0.04, verlust: 0.06 } };
 for (const [name, o] of Object.entries(LEITUNGEN)) test(`Gast sieht dasselbe Spiel: ${name}`, async () => {
   const netz = new Netz(o), r = await runde(netz, ['bram', 'liss', 'tikk']); await r.host.starte(); let maxSprung = 0, spruenge = 0, fehler = [], gegnerweg = [], vorher = new Map();
@@ -77,7 +79,7 @@ for (const [name, o] of Object.entries(LEITUNGEN)) test(`Gast sieht dasselbe Spi
   const mittel = (l) => l.reduce((a, b) => a + b, 0) / l.length; fehler.sort((a, b) => a - b); gegnerweg.sort((a, b) => a - b);
   console.log(`   ${name}: eigene Figur ${mittel(fehler).toFixed(2)} m (95 %: ${fehler[(fehler.length * 0.95) | 0].toFixed(2)}), größter Schritt ${maxSprung.toFixed(2)} m (${spruenge} Sprünge), Gegner ${mittel(gegnerweg).toFixed(2)} m, ${(netz.bytes / 1024 / 40).toFixed(0)} KB/s, größtes Paket ${netz.groesstes}`);
   assert.ok(gegnerweg.length > 200); assert.ok(mittel(gegnerweg) < (o.verlust ? 1.3 : 0.7)); assert.ok(mittel(fehler) < (o.verlust ? 1.6 : 0.6)); assert.ok(spruenge <= (o.verlust ? 4 : 1), `${spruenge} sichtbare Sprünge`); assert.ok(netz.groesstes < 1400);
-  for (const g of r.gaeste) { assert.equal(g.unsinn, 0); assert.equal(r.host.sitze[g.du].unsinn, 0); assert.ok(Math.abs(g.G.kills - r.host.G.kills) < 40); assert.deepEqual(g.G.spieler[0].faehigkeiten, r.host.G.spieler[0].faehigkeiten); assert.deepEqual(g.G.stats, r.host.G.spieler[g.du].stats); }
+  for (const g of r.gaeste) { assert.equal(g.unsinn, 0); assert.equal(r.host.sitze[g.du].unsinn, 0); assert.ok(Math.abs(g.G.kills - r.host.G.kills) < 40); assert.deepEqual(g.G.spieler[0].faehigkeiten, r.host.G.spieler[0].faehigkeiten); assert.deepEqual(gerundet(g.G.stats), gerundet(r.host.G.spieler[g.du].stats)); }
 });
 
 test('Alle Ereignisse und Dinge aller Helden lassen sich übertragen', async () => {
