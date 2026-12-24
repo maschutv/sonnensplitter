@@ -4,11 +4,12 @@ Das Programm ist nicht signiert. Windows warnt deshalb beim ersten Start: „Wei
 
 ![Aschegrund](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/aschegrund.jpg)
 
-## Neu in 1.2.0
-- **Online spielen:** bis zu vier Spieler, jeder an seinem PC, verbunden über einen Einladungscode
-- **Eigene Fähigkeiten für jeden Helden** und ein eigener Fertigkeitenbaum, Q und R haben eigene Äste
-- **Automatische Updates:** Neue Versionen lädt das Spiel selbst
+## Neu in 1.3.0
+- **Eigene Gegner in jedem Level:** 21 neue Nachtwesen, vom Pilzling bis zum Schmiedegolem
+- **Aufträge im Lauf:** beschützen, niederreißen, geleiten, jagen. Der Lohn ist eines von zwölf Relikten
+- **Stufen dauern länger,** dafür zählt jede Karte mehr
+- **Sonnenschrein je Held:** Jeder Held sammelt und kauft für sich. Bisheriges geht an den zuletzt gespielten Helden
 
-| Online spielen | Fertigkeitenbaum |
+| Auftrag | Relikte |
 |---|---|
-| ![Eure Gruppe](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/online.jpg) | ![Fertigkeitenbaum](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/fertigkeitenbaum.jpg) |
+| ![Auftrag](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/auftrag.jpg) | ![Relikte](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/relikte.jpg) |

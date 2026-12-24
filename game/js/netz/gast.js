@@ -18,7 +18,8 @@ export class Gast {
 
   /** Liefert den Antwortcode, den der Gastgeber braucht. */
   beitreten(code) { return this.leitung.beitreten(code); }
-  waehleHeld(held) { this.ich.held = held; this.leitung.sende({ t: 'held', held }); }
+  /** gekauft: Käufe dieses Helden im Sonnenschrein */
+  waehleHeld(held, gekauft) { Object.assign(this.ich, { held, gekauft }); this.leitung.sende({ t: 'held', held, gekauft }); }
 
   trenne(grund) { if (this.zustand === 'getrennt') return; this.zustand = 'getrennt'; this.leitung.ende(); this.tu.getrennt(grund); }
   schliesse() { if (this.zustand === 'getrennt') return; this.zustand = 'getrennt'; this.leitung.sende({ t: 'tschuess' }); setTimeout(() => this.leitung.ende(), 200); }

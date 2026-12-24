@@ -1,7 +1,7 @@
 {
   "name": "sonnensplitter",
   "productName": "Sonnensplitter",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Sonnensplitter – ein 3D-Actionspiel gegen die Nacht",
   "main": "main.js",
   "private": true,

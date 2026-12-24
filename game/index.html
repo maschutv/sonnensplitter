@@ -14,8 +14,9 @@
 <div id="hud" hidden>
   <div id="xpleiste"><i></i></div>
   <div id="stufe">1</div>
-  <div id="ausbau"><div id="faehigkeiten"></div><div id="passive"></div></div>
+  <div id="ausbau"><div id="faehigkeiten"></div><div id="passive"></div><div id="relikte"></div></div>
   <div id="mitte-oben"><div id="uhr">0:00</div><div id="weltname"></div>
+    <div id="auftrag" hidden><b></b><em></em><span></span><div class="balken"><i class="voll"></i></div></div>
     <div id="boss" hidden><b></b><span></span><div class="balken"><i class="nach"></i><i class="voll"></i></div></div>
     <div id="kristall" hidden><span>Sonnenkristall</span><div class="balken"><i class="nach"></i><i class="voll"></i></div></div></div>
   <div id="rechts-oben"><canvas id="karte" width="170" height="170"></canvas><p><b id="kills">0</b> besiegt</p><p><b id="staub">0</b> Sonnenstaub</p></div>
@@ -87,7 +88,8 @@
 </section>
 
 <section id="werkstatt" class="schirm dunkel">
-  <header><h2>Sonnenschrein</h2><p>Dauerhafte Stärke für alle Helden. Du hast <b class="staub">0</b> Sonnenstaub.</p></header>
+  <header><h2>Sonnenschrein</h2><p></p></header>
+  <div class="reiter"></div>
   <div class="regal"></div>
   <nav class="fuss"><button data-zu="titel">Zurück</button></nav>
 </section>
@@ -107,14 +109,14 @@
     <dt><kbd>Maus</kbd></dt><dd>Du greifst von selbst an. Mit gehaltener linker Taste bestimmst du die Richtung.</dd>
     <dt><kbd>Q</kbd></dt><dd>Fähigkeit deines Helden, zielt auf den Mauszeiger. Bram springt in Laufrichtung.</dd>
     <dt><kbd>R</kbd></dt><dd>Große Fähigkeit, sobald die Leiste voll ist. Kills laden sie auf.</dd>
-    <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt><dd>Karte beim Aufstieg wählen. Jeder Held hat seinen eigenen Fertigkeitenbaum.</dd>
+    <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt><dd>Karte wählen. Jeder Held hat seinen eigenen Fertigkeitenbaum.</dd>
     <dt><kbd>Esc</kbd></dt><dd>Pause.</dd>
     <dt><kbd>Gamepad</kbd></dt><dd>Linker Stick läuft, rechter zielt. A rollt, X ist Q, Y ist R, Start ist Pause.</dd>
     <dt><kbd>Zu zweit</kbd></dt><dd>An einer Tastatur: Pfeiltasten laufen, Umschalt rechts rollt, Punkt ist Q, Minus ist R.</dd>
     <dt><kbd>Online</kbd></dt><dd>Jeder läuft frei. Der Pfeil am Rand zeigt zu Gefallenen, Esc hält für alle an.</dd>
     <dt><kbd>F11</kbd></dt><dd>Vollbild an und aus, auch mit Alt + Eingabe.</dd>
   </dl>
-  <p class="rat">Rote Flächen am Boden kündigen Angriffe an. Goldene Säulen sind Sonnenaltäre: Halte dort sieben Sekunden aus und du bekommst eine zusätzliche Karte.</p>
+  <p class="rat">Rote Flächen am Boden kündigen Angriffe an. Goldene Säulen sind Sonnenaltäre: Halte dort sieben Sekunden aus und du bekommst eine zusätzliche Karte. Dazwischen warten Aufträge: beschützen, niederreißen, geleiten, jagen. Der Lohn ist ein Relikt, das den ganzen Lauf wirkt.</p>
   <nav class="fuss"><button class="zurueck">Zurück</button></nav>
 </section>
 

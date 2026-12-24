@@ -4,6 +4,7 @@ import { TAU } from '../core/util.js';
 import { ablauf } from '../spiel/modi.js';
 import { SPIELERFARBEN } from '../grafik/darstellung.js';
 import { Gruppe } from './gruppe.js';
+import { AUFTRAEGE } from '../daten/auftraege.js';
 import { xpFuer } from '../spiel/aufstieg.js';
 import { rollLadezeit } from '../spiel/held.js';
 import { flussMitte, RADIUS } from '../spiel/gelaende.js';
@@ -16,7 +17,7 @@ const $ = (s) => document.querySelector(s);
 export class Anzeige {
   constructor() {
     this.alt = {}; this.e = {};
-    for (const [k, s] of Object.entries({ hud: '#hud', xp: '#xpleiste i', stufe: '#stufe', uhr: '#uhr', welt: '#weltname', boss: '#boss', bossName: '#boss b', bossTitel: '#boss span', bossVoll: '#boss .voll', bossNach: '#boss .nach', kills: '#kills', staub: '#staub', rausch: '#rausch', rauschZahl: '#rausch b', ansage: '#ansage', karte: '#weltkarte', pfeil: '#altarpfeil', pfeilI: '#altarpfeil i', pfeilT: '#altarpfeil span', leben: '.leben', lebenVoll: '.leben .voll', lebenNach: '.leben .nach', lebenText: '.leben span', rollen: '#rollen', stein: '#kristall', steinVoll: '#kristall .voll', steinNach: '#kristall .nach', q: '#t-q', qZahl: '#t-q em', r: '#t-r', plan: '#karte', kopf: '#kopf', faehig: '#faehigkeiten', passiv: '#passive' })) this.e[k] = $(s);
+    for (const [k, s] of Object.entries({ hud: '#hud', xp: '#xpleiste i', stufe: '#stufe', uhr: '#uhr', welt: '#weltname', boss: '#boss', bossName: '#boss b', bossTitel: '#boss span', bossVoll: '#boss .voll', bossNach: '#boss .nach', kills: '#kills', staub: '#staub', rausch: '#rausch', rauschZahl: '#rausch b', ansage: '#ansage', karte: '#weltkarte', pfeil: '#altarpfeil', pfeilI: '#altarpfeil i', pfeilT: '#altarpfeil span', leben: '.leben', lebenVoll: '.leben .voll', lebenNach: '.leben .nach', lebenText: '.leben span', rollen: '#rollen', stein: '#kristall', steinVoll: '#kristall .voll', steinNach: '#kristall .nach', q: '#t-q', qZahl: '#t-q em', r: '#t-r', plan: '#karte', kopf: '#kopf', faehig: '#faehigkeiten', passiv: '#passive', relikte: '#relikte', auftrag: '#auftrag', aName: '#auftrag b', aZeit: '#auftrag em', aText: '#auftrag span', aVoll: '#auftrag .voll' })) this.e[k] = $(s);
     this.k = this.e.plan.getContext('2d'); this.kTakt = 0; this.gruppe = new Gruppe($('#gruppe'));
   }
 
@@ -34,6 +35,7 @@ export class Anzeige {
     const zeile = (ziel, liste) => ziel.replaceChildren(...Object.entries(liste).map(([id, st]) => { const p = neu('div', G.evo[id] ? 'platz evo' : 'platz'); p.append(setzeSymbol(neu('div'), ...beschrifte(G.held, id).symbol), neu('b', '', G.evo[id] ? '★' : st)); return p; }));
     const eigene = Object.fromEntries(Object.entries(G.faehigkeiten).filter(([id]) => id === 'held' || !STAMM.includes(id))); // Q und R zeigen ihre Stufe an der Taste
     zeile(this.e.faehig, eigene); zeile(this.e.passiv, G.passive);
+    this.e.relikte.replaceChildren(...Object.keys(G.ich.relikte).map((id) => { const p = neu('div', 'platz'); p.append(setzeSymbol(neu('div'), 'relikt', id)); return p; }));
     for (const ast of ['q', 'r']) { const el = this.e[ast]; el.querySelector('b').textContent = G.faehigkeiten[ast]; const w = G.wege[ast]; setzeSymbol(el.querySelector('.symbol'), ...(w ? ['weg', `${G.held.id}.${ast}.${w}`] : [ast, G.held.id])); }
   }
 
@@ -66,14 +68,22 @@ export class Anzeige {
     [...e.rollen.children].forEach((q, i) => this.setze('rolle' + i, i < p.rollen ? 1 : i === p.rollen ? Math.round((p.rollLaden / rollLadezeit) * 20) / 20 : 0, (v) => q.style.setProperty('--v', v)));
     const q = p.qCd > 0 ? 1 - p.qCd / (p.qMax || 1) : 1; this.setze('qv', Math.round(q * 60) / 60, (v) => { e.q.style.setProperty('--v', v); e.q.classList.toggle('bereit', v >= 1); }); this.text('qZahl', p.qCd > 0 ? Math.ceil(p.qCd) : '');
     const r = p.rAktiv > 0 ? p.rAktiv / p.rMax : p.ult / 100; this.setze('rv', Math.round(r * 60) / 60, (v) => { e.r.style.setProperty('--v', v); }); this.setze('rb', p.ult >= 100, (v) => e.r.classList.toggle('bereit', v));
+    this.auftrag(G.auftrag);
     this.pfeil(G, buehne);
     if ((this.kTakt -= dt) <= 0) { this.kTakt = 0.1; this.plan(G); }
+  }
+
+  /** Laufender Auftrag: Beim Sonnenkeim zeigt der Balken sein Leben, sonst den Fortschritt. */
+  auftrag(A) {
+    this.setze('auftragDa', !!A, (v) => { this.e.auftrag.hidden = !v; }); if (!A) return;
+    const D = AUFTRAEGE[A.art]; this.text('aName', D.name); this.text('aText', A.an || !D.wartet ? D.text : D.wartet); this.text('aZeit', Math.max(0, Math.ceil(A.rest)));
+    this.setze('aNot', A.rest < 8 && !A.keim, (v) => this.e.auftrag.classList.toggle('knapp', v)); this.setze('aKeim', !!A.keim, (v) => this.e.auftrag.classList.toggle('keim', v)); this.balken('aVoll', A.keim ? A.hp / A.maxHp : A.stand);
   }
 
   /** Wohin der Pfeil am Bildrand zeigt: [Ziel, Beschriftung]. */
   ziel(G) {
     const freund = G.frei && G.spieler.find((s) => s !== G.ich && s.p.unten); if (freund) return [freund.p, freund.name];
-    return G.portal ? [G.portal, 'Tor'] : G.frei && G.boss ? [G.boss, G.boss.name] : G.altar ? [G.altar, 'Altar'] : G.stein && !G.siegIn ? [G.stein, 'Kristall'] : [null, ''];
+    return G.portal ? [G.portal, 'Tor'] : G.frei && G.boss ? [G.boss, G.boss.name] : G.auftrag ? [G.auftrag, AUFTRAEGE[G.auftrag.art].ziel] : G.altar ? [G.altar, 'Altar'] : G.stein && !G.siegIn ? [G.stein, 'Kristall'] : [null, ''];
   }
   pfeil(G, b) {
     const [z, name] = this.ziel(G), m = blick(G), dx = z ? z.x - m.x : 0, dy = z ? z.y - m.y : 0, d = Math.hypot(dx, dy); this.setze('pfeilDa', !!z && d > 9, (v) => { this.e.pfeil.hidden = !v; });
@@ -92,7 +102,7 @@ export class Anzeige {
     k.fillStyle = '#ff6a78'; for (const e of G.gegner) { const g = e.boss ? 9 : e.elite ? 6 : 2.4; k.fillRect(X(e.x) - g / 2, Y(e.y) - g / 2, g, g); }
     for (const [x, y] of G.punkte || []) k.fillRect(X(x) - 1.2, Y(y) - 1.2, 2.4, 2.4); // online: ferne Gegner kennt der Gast nur als Punkte
     k.fillStyle = '#ffc23a'; for (const b of G.beute) if (b.art === 'truhe') k.fillRect(X(b.x) - 3, Y(b.y) - 3, 6, 6);
-    for (const z of [G.altar, G.portal, G.stein]) if (z) { k.beginPath(); k.arc(X(z.x), Y(z.y), 5, 0, TAU); k.fill(); }
+    for (const z of [G.auftrag, G.auftrag?.zx || G.auftrag?.zy ? { x: G.auftrag.zx, y: G.auftrag.zy } : null, G.altar, G.portal, G.stein]) if (z) { k.beginPath(); k.arc(X(z.x), Y(z.y), 5, 0, TAU); k.fill(); }
     for (const { p: q, nr, weg } of G.spieler) { if (weg) continue; const dx = (q.x - p.x) * s, dy = (q.y - p.y) * s, rand = Math.min(1, (N / 2 - 9) / (Math.hypot(dx, dy) || 1)); k.save(); k.fillStyle = G.spieler.length > 1 ? SPIELERFARBEN[nr] : '#fff'; k.globalAlpha = q.unten ? 0.5 : 1; k.translate(N / 2 + dx * rand, N / 2 + dy * rand); k.rotate(q.face); k.beginPath(); k.moveTo(7, 0); k.lineTo(-4, 4.5); k.lineTo(-4, -4.5); k.fill(); k.restore(); }
     k.restore();
   }

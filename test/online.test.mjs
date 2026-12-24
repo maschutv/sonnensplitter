@@ -9,6 +9,7 @@ import { betrifft, liesPaket, schreibeEreignisse } from '../game/js/netz/abbild.
 import { gibAlles } from '../game/js/spiel/spiel.js';
 import { als } from '../game/js/spiel/spieler.js';
 import { rufeBoss } from '../game/js/spiel/bosse.js';
+import { FASSUNG } from '../game/js/netz/nachrichten.js';
 import { steuere } from './robo.mjs';
 
 /** Zwei verbundene Leitungen auf einer gemeinsamen Uhr. */
@@ -117,7 +118,7 @@ test('Wer nicht wählt, bekommt nach der Frist zufällige Karten', async () => {
 
 test('Volle Runde, falsche Fassung und laufendes Spiel werden abgewiesen', async () => {
   const netz = new Netz({}), r = await runde(netz, ['bram', 'liss', 'oona', 'tikk']); assert.equal(r.host.sitze.length, 4); const l = { gesendet: [], sende(o) { this.gesendet.push(o); }, ende: nichts, offen: true };
-  r.host.json({ leitung: l }, { t: 'hallo', fassung: 1, name: 'x', held: 'bram', gekauft: {} }); assert.equal(l.gesendet[0].grund, 'voll');
+  r.host.json({ leitung: l }, { t: 'hallo', fassung: FASSUNG, name: 'x', held: 'bram', gekauft: {} }); assert.equal(l.gesendet[0].grund, 'voll');
   r.host.json({ leitung: l }, { t: 'hallo', fassung: 999, name: 'x', held: 'bram', gekauft: {} }); assert.equal(l.gesendet[1].grund, 'fassung'); assert.equal(r.host.sitze.length, 4);
 });
 

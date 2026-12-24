@@ -1,17 +1,19 @@
 // Symbole liegen zu zwölft auf einem Blatt (4 x 3 Felder).
 import { FAEHIGKEITEN, PASSIVE } from '../daten/ausbau.js';
+import { RELIKTE } from '../daten/relikte.js';
 import { HELDEN } from '../daten/helden.js';
 
-const F = Object.keys(FAEHIGKEITEN), P = Object.keys(PASSIVE), W = HELDEN.flatMap((h) => ['q.a', 'q.b', 'r.a', 'r.b'].map((w) => `${h.id}.${w}`));
+const F = Object.keys(FAEHIGKEITEN), P = Object.keys(PASSIVE), R = Object.keys(RELIKTE), W = HELDEN.flatMap((h) => ['q.a', 'q.b', 'r.a', 'r.b'].map((w) => `${h.id}.${w}`));
 /** Blatt und Feld eines Symbols. Die acht neuen Fähigkeiten und Brams vier Wege teilen sich das Blatt „neu“. */
 function feld(art, id) {
   if (art === 'passiv') return ['passiv', P.indexOf(id)];
+  if (art === 'relikt') return ['relikte', R.indexOf(id)];
   if (art === 'faehigkeit') { const i = F.indexOf(id); return i < 12 ? ['faehig', i] : ['neu', i - 12]; }
   if (art === 'weg') { const i = W.indexOf(id); return i < 4 ? ['neu', i + 8] : ['wege', i - 4]; }
   return ['helden', HELDEN.findIndex((h) => h.id === id) * 3 + { angriff: 0, q: 1, r: 2 }[art]];
 }
 
-/** Setzt das Symbol auf ein Element. art: 'faehigkeit' | 'passiv' | 'weg' (id „held.ast.weg“) | 'angriff' | 'q' | 'r' */
+/** Setzt das Symbol auf ein Element. art: 'faehigkeit' | 'passiv' | 'relikt' | 'weg' (id „held.ast.weg“) | 'angriff' | 'q' | 'r' */
 export function setzeSymbol(el, art, id) {
   const [blatt, i] = feld(art, id);
   el.className = `symbol s-${blatt}`;

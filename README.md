@@ -33,8 +33,16 @@ Jeder Held hat eigene Fähigkeiten und einen eigenen Fertigkeitenbaum. Bei jedem
 |---|---|
 | ![Kartenwahl](docs/bilder/karten.jpg) | ![Fertigkeitenbaum](docs/bilder/fertigkeitenbaum.jpg) |
 
+## Aufträge und Relikte
+
+| Beschützen, niederreißen, geleiten, jagen | Der Lohn: ein Relikt |
+|---|---|
+| ![Auftrag](docs/bilder/auftrag.jpg) | ![Relikte](docs/bilder/relikte.jpg) |
+
+Mitten im Lauf warten Aufträge: Beschütze einen Sonnenkeim, reiße Nachtpfähle nieder, bring ein Irrlicht heim oder fang den Schatzdieb. Dafür wählst du eines von zwölf Relikten, zum Beispiel ein Schild, das Treffer abfängt, oder einen kleinen Stern, der für dich schießt.
+
 ## Sechs Spielarten
-- **Level:** neun Level, jedes schwerer als das davor
+- **Level:** neun Level, jedes schwerer als das davor und mit eigenen Gegnern
 - **Die Reise:** alle drei Welten am Stück
 - **Endlose Nacht:** Welle um Welle, jede fünfte mit einem Nachtfürsten
 - **Sonnenwacht:** den Sonnenkristall zehn Wellen lang beschützen

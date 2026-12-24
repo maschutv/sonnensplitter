@@ -7,6 +7,7 @@ import { rnd, TAU, clamp } from '../core/util.js';
 import { GEGNER } from '../daten/gegner.js';
 import { schiebeHeraus, flussMitte, FLUSS_BREITE } from './gelaende.js';
 import { als } from './spieler.js';
+import { faengtAb, stehtAuf, stichtZurueck } from './relikte.js';
 
 /** Jedes Ereignis merkt sich, welcher Spieler es ausgelöst hat (nr); online entscheidet das, wer es sieht und hört. */
 export const emit = (G, t, d = {}) => { d.t = t; d.nr ??= G.ich?.nr ?? 0; G.ev.push(d); };
@@ -35,10 +36,10 @@ export const spaeter = (G, sek, fn) => G.zeitplan.push({ t: sek, fn, von: G.ich 
  * kx/ky = Stoßrichtung; ohne Angabe vom Helden weg.
  */
 export function treffer(G, e, dmg, o = {}) {
-  if (e.dead || e.unverwundbar) return 0;
+  if (e.dead || e.unverwundbar || e.tief) return 0;
   const S = G.stats, crit = !o.still && (o.festCrit || Math.random() < S.crit);
-  let d = dmg * S.dmg * (crit ? S.critDmg : 1) * (e.frost > 0 ? 1.25 : 1) * rnd(0.92, 1.08);
-  if (e.panzer) d *= 0.6;
+  let d = dmg * S.dmg * (G.ich.relikte.siegesrausch ? 1 + Math.min(0.4, G.rausch.n * 0.002) : 1) * (crit ? S.critDmg : 1) * (e.frost > 0 ? 1.25 : 1) * rnd(0.92, 1.08);
+  if (GEGNER[e.typ]?.schild && imSchild(G, e, o)) { d *= 0.25; o = { ...o, farbe: '#a8b4d8' }; }
   d = Math.max(1, d);
   e.hp -= d;
   e.blitz = 1;
@@ -56,6 +57,13 @@ export function treffer(G, e, dmg, o = {}) {
   emit(G, 'treffer', { x: e.x, y: e.y, h: e.h || 0, r: e.r, d, crit, farbe: o.farbe || '#ffffff', still: o.still });
   if (e.hp <= 0) toete(G, e, o);
   return d;
+}
+
+/** Kommt der Treffer von vorn auf den erhobenen Schild? */
+function imSchild(G, e, o) {
+  if (e.offen || e.frost > 0) return false;
+  const a = o.kx === undefined ? Math.atan2(G.p.y - e.y, G.p.x - e.x) : Math.atan2(-o.ky, -o.kx);
+  return Math.cos(a - e.face) > 0.4;
 }
 
 /** Alle Gegner im Kreis treffen; fn(e) darf Zusätze liefern. Gibt die Anzahl zurück. */
@@ -78,6 +86,7 @@ function toete(G, e, o) {
   if (e.frost > 0 && G.evo.frost) flaeche(G, e.x, e.y, 2, 26, { src: 'frost', farbe: '#9fe8ff', kick: 4, weg: true });
   if (e.gift && G.evo.sporen && Math.random() < 0.3 && G.zonen.length < 40) zone(G, { art: 'gift', x: e.x, y: e.y, r: 1.7, dmg: 12, takt: 0.4, dauer: 2.6, src: 'sporen' });
 
+  if (G.ich.relikte.blutmond && ++G.ich.blut >= 12) { G.ich.blut = 0; if (G.p.hp > 0) heile(G, 1 + G.stats.hp * 0.02); }
   if (e.boss) return; // Belohnung regelt der Bossablauf
   beute(G, e);
   if (e.elite) {
@@ -117,8 +126,8 @@ function beute(G, e) {
 // ------------------------------------------------------------------ Schaden am Helden
 export function verletze(G, dmg, x, y, p = G.p) {
   const { held, stats } = p.von;
-  if (p.schutz > 0 || p.roll > 0 || p.hp <= 0 || G.ergebnis) return false;
-  let d = dmg * G.schwer.dmg * (p.rAktiv > 0 && held.id === 'bram' ? 0.5 : 1);
+  if (p.schutz > 0 || p.roll > 0 || p.hp <= 0 || G.ergebnis || faengtAb(G, p)) return false;
+  let d = dmg * G.schwer.dmg * (p.von.relikte.sonnenpanzer ? 0.8 : 1) * (p.rAktiv > 0 && held.id === 'bram' ? 0.5 : 1);
   d = Math.max(1, d - stats.armor);
   p.hp -= d;
   p.schutz = 0.55;
@@ -127,7 +136,8 @@ export function verletze(G, dmg, x, y, p = G.p) {
   p.vx += ((p.x - x) / l) * 5; p.vy += ((p.y - y) / l) * 5;
   wucht(G, 0.05, 0.35);
   emit(G, 'autsch', { x: p.x, y: p.y, d, nr: p.von.nr });
-  if (p.hp <= 0) {
+  als(G, p.von, () => stichtZurueck(G, p));
+  if (p.hp <= 0 && !stehtAuf(G, p)) {
     Object.assign(p, { hp: 0, rAktiv: 0, roll: 0, sprung: null, hoch: 0, angriff: null, unten: true, rettung: 0 });
     G.zeitlupe = 0.25;
     emit(G, 'gefallen', { x: p.x, y: p.y, nr: p.von.nr });
@@ -144,6 +154,9 @@ export function verletzeStein(G, dmg) {
   S.hp -= dmg * G.schwer.dmg; S.blitz = 1;
   if (S.hp <= 0) { S.hp = 0; G.ergebnis = 'gefallen'; G.zeitlupe = 0.4; emit(G, 'beben', { x: S.x, y: S.y, r: 9, farbe: '#ffd45a', gross: true }); }
 }
+
+/** Schaden am Sonnenkeim eines Auftrags: Etwa 60 gewöhnliche Treffer hält er aus, in jedem Level. */
+export function verletzeKeim(G, dmg) { const A = G.auftrag; if (!A?.keim || !A.an) return; A.hp -= Math.min(6, dmg * 0.2); A.blitz = 1; }
 
 /** Alle Figuren (und den Kristall) treffen, für die `drin(x, y, r)` gilt. */
 export function trefferRunde(G, drin, dmg, x, y, stein = true) {

@@ -25,6 +25,7 @@ button:disabled { opacity: .4; cursor: default; transform: none; }
 /* neue Fähigkeiten und die Wege von Q und R */
 .s-neu { background-image: url(../assets/bilder/neu.jpg); }
 .s-wege { background-image: url(../assets/bilder/wege.jpg); }
+.s-relikte { background-image: url(../assets/bilder/relikte.jpg); }
 .s-passiv { background-image: url(../assets/bilder/passiv.jpg); }
 .s-helden { background-image: url(../assets/bilder/helden.jpg); }
 
@@ -105,6 +106,7 @@ button:disabled { opacity: .4; cursor: default; transform: none; }
 .moditafel { min-height: 510px; } .moditafel h3 { font: 700 46px/1 Bahnschrift, sans-serif; font-stretch: 75%; } .moditafel > p { color: #d9cff2; font-size: 18px; margin: 10px 0 24px; max-width: 58ch; }
 #modi .fuss { grid-column: 1 / -1; }
 .nacht { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; } .nacht h4 { grid-column: 1 / -1; font-size: 17px; color: var(--matt); font-weight: 600; margin-bottom: -4px; }
+.lauert { color: #d9cff2; font-size: 16px; }
 .kachel { --ecke: 10px; display: grid; gap: 6px; text-align: left; align-content: end; height: 98px; padding: 14px 22px; background-size: cover; background-position: center; text-shadow: 0 1px 5px #000, 0 0 2px #000; box-shadow: inset 0 0 0 200px rgba(14, 8, 34, .42); }
 .kachel b { font-size: 21px; } .kachel span { font: 500 14px/1.2 Bahnschrift, sans-serif; }
 .k-wald { background-image: url(../assets/boden/wald.jpg); } .k-asche { background-image: url(../assets/boden/asche.jpg); } .k-sterne { background-image: url(../assets/boden/sterne.jpg); }
@@ -172,11 +174,14 @@ button:disabled { opacity: .4; cursor: default; transform: none; }
 #stufe { position: absolute; left: 50%; top: 0; transform: translateX(-50%); background: #1b2f5e; padding: 13px 18px 7px; font: 700 20px/1 Bahnschrift, sans-serif; clip-path: polygon(0 0, 100% 0, calc(100% - 11px) 100%, 11px 100%); min-width: 62px; text-align: center; }
 #ausbau { position: absolute; left: 18px; top: 26px; display: grid; gap: 6px; }
 #ausbau > div { display: flex; gap: 5px; }
-#ausbau .platz { position: relative; } #ausbau .symbol { width: 46px; height: 46px; border-radius: 7px; } #passive .symbol { width: 34px; height: 34px; border-radius: 5px; }
+#ausbau .platz { position: relative; } #ausbau .symbol { width: 46px; height: 46px; border-radius: 7px; } #passive .symbol { width: 34px; height: 34px; border-radius: 5px; } #relikte .symbol { width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 0 0 2px var(--gold); } #relikte { margin-top: 3px; }
 #ausbau b { position: absolute; right: 2px; bottom: 0; font-size: 14px; } #ausbau .evo .symbol { box-shadow: 0 0 0 2px var(--gold), 0 0 12px var(--glut); }
 #mitte-oben { position: absolute; left: 50%; top: 48px; transform: translateX(-50%); text-align: center; }
 #uhr { font: 700 36px/1 Bahnschrift, sans-serif; font-variant-numeric: tabular-nums; }
 #weltname { color: #dcd2f5; font-size: 15px; margin-top: 3px; }
+#auftrag { width: min(420px, 34vw); margin: 12px auto 0; padding: 9px 18px 13px; background: rgba(14, 8, 34, .62); display: grid; grid-template-columns: 1fr auto; gap: 1px 14px; text-align: left; } #auftrag[hidden] { display: none; }
+#auftrag b { font-size: 21px; color: var(--gold); } #auftrag em { font: 700 21px/1.2 Bahnschrift, sans-serif; font-variant-numeric: tabular-nums; } #auftrag span { grid-column: 1 / -1; color: #e8def8; font-size: 15px; } #auftrag .balken { grid-column: 1 / -1; height: 11px; margin-top: 4px; }
+#auftrag .voll { background: linear-gradient(90deg, #ff9a2e, #ffd45a); } #auftrag.keim .voll { background: linear-gradient(90deg, #35b85a, #a4f06a); } #auftrag.knapp em { color: #ff8f86; }
 #boss { width: min(620px, 46vw); margin-top: 8px; } #boss b { font-size: 25px; margin-right: 10px; } #boss span { color: #ffd0c8; } #boss .balken { height: 19px; margin-top: 6px; } #boss .voll { background: linear-gradient(90deg, #c81e4a, #ff6a4a); }
 #kristall { width: min(420px, 34vw); margin: 10px auto 0; color: #ffe2a8; font-size: 15px; } #kristall .balken { height: 15px; margin-top: 4px; } #kristall.knapp { color: #ff8f86; } #kristall.knapp .voll { background: #ff5a4a; }
 #rechts-oben { position: absolute; right: 18px; top: 26px; text-align: right; font-size: 15px; } #rechts-oben b { font-size: 19px; font-variant-numeric: tabular-nums; } #karte { border-radius: 50%; display: block; margin: 0 0 8px auto; opacity: .92; }
@@ -186,7 +191,7 @@ button:disabled { opacity: .4; cursor: default; transform: none; }
 @keyframes ruf { 0% { opacity: 0; transform: scale(1.5); } 9% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
 #weltkarte { position: absolute; left: 0; right: 0; top: 17%; text-align: center; animation: karte 4.2s forwards; } #weltkarte small { color: var(--gold); font-size: 19px; } #weltkarte h2 { font-size: 78px; margin: 4px 0 10px; } #weltkarte p { font-size: 19px; }
 @keyframes karte { 0% { opacity: 0; transform: translateY(20px); } 14%, 76% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-#altarpfeil { position: absolute; left: 0; top: 0; width: 0; height: 0; } #altarpfeil i { position: absolute; left: -17px; top: -13px; width: 0; height: 0; border: 13px solid transparent; border-left: 24px solid var(--gold); border-right: 0; filter: drop-shadow(0 0 7px #ff9a2a); } #altarpfeil span { position: absolute; top: 18px; left: -50px; width: 100px; text-align: center; color: var(--gold); font-weight: 700; }
+#altarpfeil { position: absolute; left: 0; top: 0; width: 0; height: 0; } #altarpfeil i { position: absolute; left: -17px; top: -13px; width: 0; height: 0; border: 13px solid transparent; border-left: 24px solid var(--gold); border-right: 0; filter: drop-shadow(0 0 7px #ff9a2a); } #altarpfeil span { position: absolute; top: 18px; left: -90px; width: 180px; white-space: nowrap; text-align: center; color: var(--gold); font-weight: 700; }
 #unten { position: absolute; left: 24px; right: 24px; bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
 #held { display: flex; align-items: flex-end; gap: 10px; } #kopf { width: 108px; height: 108px; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .7)); }
 .leben { width: 300px; height: 27px; } .leben .voll { background: linear-gradient(180deg, #7dff8a, #27b457); } .leben.knapp .voll { background: linear-gradient(180deg, #ff8a7a, #d8203c); } .leben span { position: absolute; inset: 0; text-align: center; font: 700 16px/27px Bahnschrift, sans-serif; font-variant-numeric: tabular-nums; }

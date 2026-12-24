@@ -3,8 +3,10 @@
 import { FAEHIGKEITEN, PASSIVE, DAUERHAFT, MAX_STUFE } from '../daten/ausbau.js';
 import { BAUM, WEG_AB } from '../daten/baum.js';
 import { REGELN } from '../daten/modi.js';
+import { RELIKTE } from '../daten/relikte.js';
 
-export const xpFuer = (stufe) => Math.round(5 + stufe * 4.2 + stufe ** 1.75 * 0.9);
+/** Erfahrung bis zur nächsten Stufe. In einem Level kommt man auf etwa zwölf Stufen; mehr Kraft geben die Relikte aus Aufträgen. */
+export const xpFuer = (stufe) => Math.round(16 + stufe * 30 + stufe ** 2 * 4);
 
 /** Alle Werte aus Held, dauerhaften Käufen und Passiven. Wird nach jeder Änderung neu berechnet. */
 export function berechneWerte(held, passive, gekauft = {}) {
@@ -19,12 +21,16 @@ export function berechneWerte(held, passive, gekauft = {}) {
 /** Werte eines Spielers samt Sonderregeln der Tagesprobe. */
 export function werteFuer(G, s) {
   const S = berechneWerte(s.held, s.passive, s.gekauft);
+  for (const id in s.relikte) RELIKTE[id].werte?.(S);
   for (const id of G.modus.regeln || []) REGELN[id].werte?.(S);
   return S;
 }
 
+/** Ab dieser Stufe entwickelt sich der voll ausgebaute Grundangriff. */
+export const EVO_AB = 10;
+
 /** Welche Entwicklung ist bereit? Fähigkeit auf Höchststufe und passendes Passiv vorhanden. */
-const evoBereit = (G, id) => G.faehigkeiten[id] >= MAX_STUFE && !G.evo[id] && (id === 'held' ? G.p.stufe >= 18 : G.passive[FAEHIGKEITEN[id]?.passiv]);
+const evoBereit = (G, id) => G.faehigkeiten[id] >= MAX_STUFE && !G.evo[id] && (id === 'held' ? G.p.stufe >= EVO_AB : G.passive[FAEHIGKEITEN[id]?.passiv]);
 /** Q oder R steht an der Gabelung, und der Weg ist noch offen. */
 const wegOffen = (G, ast) => G.faehigkeiten[ast] >= WEG_AB && !G.wege[ast];
 
@@ -53,9 +59,18 @@ export function zieheAngebote(G, n = 3) {
   return out;
 }
 
-/** Nimmt die nächste offene Karte eines Spielers vom Stapel: 'start' | 'stufe' | 'segen' | null. */
+/** Bis zu drei Relikte, die dieser Held noch nicht hat. */
+function zieheRelikte(G, n = 3) {
+  const topf = Object.keys(RELIKTE).filter((id) => !G.ich.relikte[id]), out = [];
+  while (out.length < n && topf.length) out.push({ art: 'relikt', id: topf.splice((Math.random() * topf.length) | 0, 1)[0], stufe: 1 });
+  return out;
+}
+/** Angebote für eine Karte dieser Art (siehe naechsteKarte). */
+export function angeboteFuer(G, art) { const r = art === 'relikt' ? zieheRelikte(G) : []; return r.length ? r : zieheAngebote(G); }
+
+/** Nimmt die nächste offene Karte eines Spielers vom Stapel: 'start' | 'relikt' | 'stufe' | 'segen' | null. */
 export function naechsteKarte(s) {
-  for (const [feld, art] of [['startkarten', 'start'], ['stufenOffen', 'stufe'], ['segenOffen', 'segen']]) if (s[feld] > 0) { s[feld]--; return art; }
+  for (const [feld, art] of [['startkarten', 'start'], ['reliktOffen', 'relikt'], ['stufenOffen', 'stufe'], ['segenOffen', 'segen']]) if (s[feld] > 0) { s[feld]--; return art; }
   return null;
 }
 
@@ -64,8 +79,8 @@ export function nimmAngebot(G, a) {
   if (a.art === 'evo') G.evo[a.id] = true;
   else if (a.art === 'weg') G.wege[a.id] = a.weg;
   else if (a.art === 'faehigkeit') G.faehigkeiten[a.id] = a.stufe;
-  else if (a.art === 'passiv') {
-    G.passive[a.id] = a.stufe;
+  else if (a.art === 'passiv' || a.art === 'relikt') {
+    if (a.art === 'relikt') G.ich.relikte[a.id] = 1; else G.passive[a.id] = a.stufe;
     const alt = G.stats.hp;
     G.stats = werteFuer(G, G.ich);
     if (G.stats.hp > alt && !p.unten) p.hp += G.stats.hp - alt;

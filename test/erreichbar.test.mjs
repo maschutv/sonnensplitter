@@ -24,12 +24,19 @@ for (const w of WELTEN) test(`${w.name}: alles Wichtige ist erreichbar`, () => {
 
 test('Spielstand: beschädigte Daten werden auf gültige Werte gebracht', () => {
   for (const roh of [null, 5, 'x', [], {}, { staub: 'viel', gekauft: 7, optionen: [], held: '__proto__' }, { staub: -5, gekauft: { kraft: 999, fremd: 3, eile: NaN }, rekord: null, optionen: { musik: 9, guete: '<b>' } }]) {
-    const s = pruefe(roh); assert.ok(s.staub >= 0 && Number.isInteger(s.staub)); assert.strictEqual(s.held, 'bram'); assert.ok(s.optionen.musik >= 0 && s.optionen.musik <= 1); assert.strictEqual(s.optionen.guete, 'hoch'); assert.ok(!('fremd' in s.gekauft)); assert.ok((s.gekauft.kraft ?? 0) <= 6);
+    const s = pruefe(roh), { staub, gekauft } = s.schrein.bram; assert.ok(staub >= 0 && Number.isInteger(staub)); assert.strictEqual(s.held, 'bram'); assert.ok(s.optionen.musik >= 0 && s.optionen.musik <= 1); assert.strictEqual(s.optionen.guete, 'hoch'); assert.ok(!('fremd' in gekauft)); assert.ok((gekauft.kraft ?? 0) <= 6);
   }
 });
 
 test('Sonnenschrein: zieht den Preis ab und hört bei der Höchststufe auf', () => {
-  const s = pruefe({ staub: 300 }), p = preis('sprung', 0); assert.ok(kaufe(s, 'sprung')); assert.strictEqual(s.staub, 300 - p); assert.strictEqual(kaufe(s, 'sprung'), false); assert.strictEqual(kaufe(pruefe(null), 'kraft'), false);
+  const s = pruefe({ schrein: { liss: { staub: 300 } } }), p = preis('sprung', 0); assert.ok(kaufe(s, 'liss', 'sprung')); assert.strictEqual(s.schrein.liss.staub, 300 - p); assert.strictEqual(kaufe(s, 'liss', 'sprung'), false); assert.strictEqual(kaufe(pruefe(null), 'liss', 'kraft'), false);
+});
+
+test('Sonnenschrein: jeder Held hat eigenen Staub, alte Spielstände gehen an den zuletzt gespielten', () => {
+  const s = pruefe({ schrein: { liss: { staub: 500, gekauft: { kraft: 1 } }, fremd: { staub: 9 } } }); assert.deepStrictEqual(Object.keys(s.schrein), ['bram', 'liss', 'oona', 'tikk']);
+  assert.ok(kaufe(s, 'liss', 'kraft')); assert.strictEqual(kaufe(s, 'bram', 'kraft'), false); assert.deepStrictEqual(s.schrein.bram, { staub: 0, gekauft: {} });
+  const alt = pruefe({ held: 'tikk', staub: 700, gekauft: { leben: 2 } }); assert.deepStrictEqual(alt.schrein.tikk, { staub: 700, gekauft: { leben: 2 } }); assert.deepStrictEqual(alt.schrein.bram, { staub: 0, gekauft: {} });
+  assert.deepStrictEqual(pruefe(JSON.parse(JSON.stringify(alt))).schrein, alt.schrein);
 });
 
 test('Einstellungen: Vollbild wird gemerkt, Unsinn gilt als aus', () => {

@@ -6,11 +6,12 @@
 import { DAUERHAFT, FAEHIGKEITEN, PASSIVE, MAX_STUFE } from '../daten/ausbau.js';
 import { HELDEN } from '../daten/helden.js';
 import { LEVEL, MODI, tagesprobe } from '../daten/modi.js';
+import { RELIKTE } from '../daten/relikte.js';
 import { WELTEN } from '../daten/welten.js';
 import { saubererText, NAME_MAX } from '../core/text.js';
 
 /** Bei jeder Änderung an Nachrichten, Abbild oder Spielwerten erhöhen: Nur gleiche Fassungen spielen zusammen. */
-export const FASSUNG = 1;
+export const FASSUNG = 2;
 export const SITZE = 4;
 
 const FALSCH = Symbol('falsch');
@@ -46,14 +47,14 @@ const modus = (w) => {
   return w.art === 'tag' ? tagesprobe(o.datum) : { art: w.art, ...o }; // die Tagesprobe folgt allein aus dem Datum
 };
 const angebot = (w) => {
-  const o = objekt({ art: eins(['weg', 'evo', 'faehigkeit', 'passiv', 'gold', 'heilung']), id: eins([...KOENNEN, ...Object.keys(PASSIVE), 'gold', 'heilung']), stufe: ganz(0, MAX_STUFE), weg })(w);
+  const o = objekt({ art: eins(['weg', 'evo', 'faehigkeit', 'passiv', 'relikt', 'gold', 'heilung']), id: eins([...KOENNEN, ...Object.keys(PASSIVE), ...Object.keys(RELIKTE), 'gold', 'heilung']), stufe: ganz(0, MAX_STUFE), weg })(w);
   if (o === FALSCH) return o;
-  const erlaubt = { weg: ['q', 'r'], evo: KOENNEN, faehigkeit: KOENNEN, passiv: Object.keys(PASSIVE), gold: ['gold'], heilung: ['heilung'] }[o.art];
+  const erlaubt = { weg: ['q', 'r'], evo: KOENNEN, faehigkeit: KOENNEN, passiv: Object.keys(PASSIVE), relikt: Object.keys(RELIKTE), gold: ['gold'], heilung: ['heilung'] }[o.art];
   return erlaubt.includes(o.id) && (o.art === 'weg') === (o.weg !== null) ? o : FALSCH;
 };
 
 const VOM_GAST = {
-  hallo: { fassung: ganz(0, 1e6), name, held, gekauft }, held: { held },
+  hallo: { fassung: ganz(0, 1e6), name, held, gekauft }, held: { held, gekauft },
   geladen: { lauf: ganz(0, 255), abschnitt: ganz(0, 9) }, karte: { hand: ganz(0, 1e6), i: ganz(0, 2) }, mische: { hand: ganz(0, 1e6) }, auslosen: { hand: ganz(0, 1e6) }, pause: { an: janein }, tschuess: {},
 };
 const VOM_GASTGEBER = {
@@ -61,10 +62,10 @@ const VOM_GASTGEBER = {
   raum: { sitze: liste(objekt({ name, held }), SITZE), modus, du: nr },
   start: { lauf: ganz(0, 255), seed: ganz(0, 1e9), modus, spieler: liste(objekt({ name, held, gekauft }), SITZE), du: nr },
   abschnitt: { lauf: ganz(0, 255), nr: ganz(0, 9) }, los: {},
-  ausbau: { nr, faehigkeiten: karte(KOENNEN, ganz(0, MAX_STUFE)), wege: objekt({ q: weg, r: weg }), passive: karte(Object.keys(PASSIVE), ganz(0, MAX_STUFE)), evo: karte(KOENNEN, janein) },
-  hand: { hand: ganz(0, 1e6), art: eins(['start', 'stufe', 'segen']), angebote: liste(angebot, 3), startkarten: ganz(0, 99), stufe: ganz(0, 999), neuMischen: ganz(0, 99), rest: zahl(0, 600) },
+  ausbau: { nr, faehigkeiten: karte(KOENNEN, ganz(0, MAX_STUFE)), wege: objekt({ q: weg, r: weg }), passive: karte(Object.keys(PASSIVE), ganz(0, MAX_STUFE)), evo: karte(KOENNEN, janein), relikte: karte(Object.keys(RELIKTE), ganz(0, 1)) },
+  hand: { hand: ganz(0, 1e6), art: eins(['start', 'relikt', 'stufe', 'segen']), angebote: liste(angebot, 3), startkarten: ganz(0, 99), stufe: ganz(0, 999), neuMischen: ganz(0, 99), rest: zahl(0, 600) },
   wartet: { nrn: liste(nr, SITZE) }, weiter: {}, pause: { von: oder(nr, null) }, verlaesst: { nr }, fertig: {},
-  ende: { sieg: janein, abgebrochen: janein, quellen: karte([...Object.keys(FAEHIGKEITEN), 'held', 'q', 'r', 'gift', 'brand', 'sonst', 'hagel'], zahl(0, 1e12)), schaden: liste(zahl(0, 1e12), SITZE), rausch: ganz(0, 1e7), stufe: ganz(0, 999) },
+  ende: { sieg: janein, abgebrochen: janein, quellen: karte([...Object.keys(FAEHIGKEITEN), 'held', 'q', 'r', 'gift', 'brand', 'sonst', 'hagel', 'relikt'], zahl(0, 1e12)), schaden: liste(zahl(0, 1e12), SITZE), rausch: ganz(0, 1e7), stufe: ganz(0, 999) },
   zumRaum: {}, tschuess: {},
 };
 

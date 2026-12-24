@@ -36,9 +36,9 @@ export class Spiegel {
   naechsterAbschnitt() { naechsteWelt(this.G); this.lauf.abschnitt = this.G.abschnitt; this.leere(); }
 
   /** Verbesserungen eines Mitspielers oder die eigenen. */
-  ausbau({ nr, faehigkeiten, wege, passive, evo }) {
+  ausbau({ nr, faehigkeiten, wege, passive, evo, relikte }) {
     const s = this.G.spieler[nr]; if (!s) return;
-    Object.assign(s, { faehigkeiten, wege, passive, evo }); s.stats = werteFuer(this.G, s);
+    Object.assign(s, { faehigkeiten, wege, passive, evo, relikte }); s.stats = werteFuer(this.G, s);
   }
 
   // ---------------------------------------------------------------- Empfangen
@@ -150,7 +150,7 @@ export class Spiegel {
     const e = (d.e ||= { nid: d.nid, auftritt: 0, vx: 0, vy: 0, face: jetzt.face, hp: 1 }), daten = GEGNER[jetzt.typ] || BOSSE[jetzt.typ];
     if (weit && k > 0) e.auftritt = 0; // abgehängte Gegner tauchen neu auf
     const clip = jetzt.clip; if (e.clip !== clip) { e.clip = clip; e.clipT = clip === 'move' ? (d.nid * 0.37) % 3 : 0; }
-    Object.assign(e, { typ: jetzt.typ, elite: jetzt.elite, frost: jetzt.frost, brennt: jetzt.brennt, gift: jetzt.gift, langsam: jetzt.langsam, blitz: jetzt.blitz, s: jetzt.s, r: daten.r * jetzt.s, masse: daten.masse * (jetzt.elite ? 5 : 1), farbe: daten.farbe, fliegt: !!daten.fliegt || jetzt.typ === 'vesper', x: weit ? q.x : lerp(a.x, b.x, k), y: weit ? q.y : lerp(a.y, b.y, k) });
+    Object.assign(e, { typ: jetzt.typ, elite: jetzt.elite, frost: jetzt.frost, brennt: jetzt.brennt, gift: jetzt.gift, langsam: jetzt.langsam, blitz: jetzt.blitz, s: jetzt.s, r: daten.r * jetzt.s, masse: daten.masse * (jetzt.elite ? 5 : 1), farbe: daten.farbe, tief: clip === 'cast' && daten.verhalten === 'graebt', fliegt: !!daten.fliegt || jetzt.typ === 'vesper', x: weit ? q.x : lerp(a.x, b.x, k), y: weit ? q.y : lerp(a.y, b.y, k) });
     e.face = turnTo(e.face, jetzt.face, 14 * dt); e.auftritt = Math.min(1, e.auftritt + dt * 3); if (!e.frost) e.clipT += dt * (e.langsam ? 0.6 : 1);
     const w = this.G.boss; e.boss = !!w && w.nid === d.nid; if (e.boss) Object.assign(e, { s: 1, r: daten.r, clipT: w.clipT, hp: w.hp, maxHp: w.maxHp, wut: w.wut, name: daten.name, titel: daten.titel }), (this.G.boss = e);
     return e;
@@ -167,12 +167,12 @@ export class Spiegel {
 
   zeigeWelt(dt) {
     const { G } = this, i = Math.max(0, this.staende.findLastIndex((q) => q.zeit <= this.uhr)), w = this.staende[i], b = this.staende[i + 1] ?? w, k = b === w ? 0 : clamp((this.uhr - w.zeit) / (b.zeit - w.zeit), 0, 1), seit = Math.max(0, this.uhr - w.zeit);
-    Object.assign(G, { stageZeit: w.stageZeit + (w.boss || w.bossTot ? 0 : seit), xp: w.xp, kills: w.kills, staub: w.staub, welle: w.welle, bossTot: w.bossTot, siegIn: w.siegIn, altar: w.altar, portal: w.portal, ergebnis: w.ergebnis });
+    Object.assign(G, { stageZeit: w.stageZeit + (w.boss || w.bossTot ? 0 : seit), xp: w.xp, kills: w.kills, staub: w.staub, welle: w.welle, bossTot: w.bossTot, siegIn: w.siegIn, altar: w.altar, auftrag: w.auftrag, portal: w.portal, ergebnis: w.ergebnis });
     G.rausch.n = w.rausch; G.rausch.best = w.rauschBest;
     G.boss = w.boss && { ...w.boss, clipT: w.boss.clipT + seit, name: BOSSE[w.boss.typ].name, titel: BOSSE[w.boss.typ].titel, farbe: BOSSE[w.boss.typ].farbe }; // die Figur dazu trägt gegner() nach
     if (G.stein && w.stein) Object.assign(G.stein, w.stein);
     G.spieler.forEach((s, nr) => {
-      const a = w.figuren[nr], c = b.figuren[nr], p = s.p; Object.assign(s, { weg: a.weg, bluete: a.bluete, strahlen: a.strahlen, gerettet: a.gerettet });
+      const a = w.figuren[nr], c = b.figuren[nr], p = s.p; Object.assign(s, { weg: a.weg, bluete: a.bluete, strahlen: a.strahlen, gerettet: a.gerettet, schildIn: a.schildIn });
       if (s !== this.ich) {
         const nah = Math.hypot(c.x - a.x, c.y - a.y) < 4;
         Object.assign(p, { x: nah ? lerp(a.x, c.x, k) : a.x, y: nah ? lerp(a.y, c.y, k) : a.y, mx: a.mx, my: a.my, face: turnTo(p.face, a.face, 16 * dt), hp: a.hp, stufe: a.stufe, ult: a.ult, schutz: a.schutz, unten: a.unten, rettung: a.rettung, imFluss: a.imFluss, rollen: a.rollen, rollLaden: a.rollLaden, qCd: Math.max(0, a.qCd - seit), qMax: a.qMax, rAktiv: a.rAktiv, rMax: a.rMax || 1, roll: Math.max(0, a.roll - seit), rollA: a.rollA ?? p.rollA });

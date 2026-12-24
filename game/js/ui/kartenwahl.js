@@ -2,6 +2,7 @@
 // und jeder wählt mit seinem eigenen Gerät, ohne auf die anderen zu warten.
 
 import { FAEHIGKEITEN, PASSIVE, MAX_STUFE } from '../daten/ausbau.js';
+import { RELIKTE } from '../daten/relikte.js';
 import { SPIELERFARBEN } from '../grafik/darstellung.js';
 import { beschrifte, beschrifteWeg, beschrifteEvo } from './beschriftung.js';
 import { setzeSymbol, neu, punkte } from './symbole.js';
@@ -26,8 +27,8 @@ export class Kartenwahl {
   zeige(s, { art, angebote, stufe, startkarten: uebrig, neuMischen, rest }, tu) {
     const h = this.hand(s.nr), koop = this.haende.length > 1;
     Object.assign(h, { angebote, tu, i: 0, seit: performance.now() });
-    const kopf = neu('header'), titel = art === 'segen' ? 'Sonnensegen' : art === 'start' ? 'Deine Ausrüstung' : `Stufe ${stufe}`;
-    const text = art === 'segen' ? 'Ein Geschenk des Lichts.' : art === 'start' ? (uebrig ? `Noch ${uebrig + 1} Karten vor dem Aufbruch.` : 'Die letzte Karte vor dem Aufbruch.') : koop ? '' : 'Wähle eine Karte mit Klick oder 1, 2, 3.';
+    const kopf = neu('header'), titel = art === 'relikt' ? 'Auftrag erfüllt' : art === 'segen' ? 'Sonnensegen' : art === 'start' ? 'Deine Ausrüstung' : `Stufe ${stufe}`;
+    const text = art === 'relikt' ? (koop ? 'Wähle ein Relikt.' : 'Wähle ein Relikt. Es wirkt den ganzen Lauf.') : art === 'segen' ? 'Ein Geschenk des Lichts.' : art === 'start' ? (uebrig ? `Noch ${uebrig + 1} Karten vor dem Aufbruch.` : 'Die letzte Karte vor dem Aufbruch.') : koop ? '' : 'Wähle eine Karte mit Klick oder 1, 2, 3.';
     kopf.append(neu('h2', '', koop ? `${s.name}: ${titel}` : titel)); if (text) kopf.append(neu('p', '', text));
     const karten = neu('div', 'karten'); karten.append(...angebote.map((a, i) => { const k = karte(s, a); k.onclick = () => tu.nimm(i); return k; }));
     const fuss = neu('nav', 'fuss'), mische = neu('button', 'neu', `Neu mischen (${neuMischen})`); mische.disabled = neuMischen <= 0; mische.onclick = tu.mische; fuss.append(mische);
@@ -59,6 +60,7 @@ function zuwachs(d, a) {
 function inhalt(s, a) {
   if (a.art === 'gold') return { symbol: ['passiv', 'vielfalt'], art: 'Vorrat', name: '15 Sonnenstaub', text: 'Für den Sonnenschrein.' };
   if (a.art === 'heilung') return { symbol: ['passiv', 'herz'], art: 'Vorrat', name: 'Stärkung', text: 'Heilt 35 % deines Lebens.' };
+  if (a.art === 'relikt') return { ...RELIKTE[a.id], symbol: ['relikt', a.id], art: 'Relikt', farbe: '#ffc23a' };
   const d = beschrifte(s.held, a.id);
   if (a.art === 'weg') return { ...beschrifteWeg(s.held, a.id, a.weg), art: `Weg für ${d.taste}`, mehr: `Verändert ${d.name}. Gilt für den ganzen Lauf.` };
   if (a.art === 'evo') return { ...d, ...beschrifteEvo(s.held, a.id), farbe: '#ffc23a', art: 'Entwicklung' };
@@ -67,7 +69,7 @@ function inhalt(s, a) {
 }
 
 function karte(s, a) {
-  const c = inhalt(s, a), k = neu('button', a.art === 'evo' ? 'karte evo' : a.art === 'weg' ? 'karte weg' : 'karte'); if (c.farbe) k.style.setProperty('--k', c.farbe);
+  const c = inhalt(s, a), k = neu('button', a.art === 'evo' || a.art === 'relikt' ? 'karte evo' : a.art === 'weg' ? 'karte weg' : 'karte'); if (c.farbe) k.style.setProperty('--k', c.farbe);
   k.append(setzeSymbol(neu('div'), ...c.symbol), neu('span', 'art', c.art), neu('b', '', c.name), neu('span', '', c.text)); if (c.mehr) k.append(neu('span', 'mehr', c.mehr));
   if (a.art === 'faehigkeit' || a.art === 'passiv') k.append(punkte(a.stufe - 1, MAX_STUFE, a.stufe));
   return k;

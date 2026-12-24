@@ -1,6 +1,7 @@
 // Zeigt den Spielzustand: Figuren, Beute, Geschosse, Zonen. Übersetzt Ereignisse in Effekte.
 // Spielkoordinaten (x, y) liegen in der Szene auf (x, z); die Höhe kommt aus dem Gelände.
 
+import { sternOrt } from '../spiel/relikte.js';
 import { THREE, ladeModell, Figurenschar, Dinge, uniformen, ton } from './modelle.js';
 import { Partikel, Bodenzeichen, Linien, Zahlen, baueAtlas, FORM, ZEICHEN } from './partikel.js';
 import { baueWelt } from './boden.js';
@@ -8,15 +9,16 @@ import { standHoehe } from '../spiel/gelaende.js';
 import { MAX_GEGNER } from '../spiel/schwarm.js';
 import { rollAnteil } from '../spiel/held.js';
 import { berechneMitte, blick } from '../spiel/spieler.js';
+import { GEGNER } from '../daten/gegner.js';
 import { HELDEN as HELDENDATEN } from '../daten/helden.js';
 import { rnd, TAU, damp } from '../core/util.js';
 
 /** Kennfarben der Spieler im Koop. */
 export const SPIELERFARBEN = ['#ffc23a', '#4fb8ff', '#8dff6a', '#ff7ad0'];
 
-const HELDEN = ['bram', 'liss', 'oona', 'tikk'], ARTEN = ['tintling', 'flitterer', 'dornling', 'spucker', 'sprenger', 'brocken', 'nebler'], BOSSE = ['grimmwurz', 'schlackmaul', 'vesper'];
+const HELDEN = ['bram', 'liss', 'oona', 'tikk'], ARTEN = Object.keys(GEGNER), BOSSE = ['grimmwurz', 'schlackmaul', 'vesper'];
 const WELTTEILE = ['baum_rund', 'baum_hoch', 'leuchtpilz', 'busch', 'fels', 'huette', 'turmruine', 'bogen', 'mauer', 'laterne', 'grasbueschel', 'blume', 'baum_tot', 'basalt', 'schmiede', 'lavaschlot', 'rippen', 'kristallgruppe', 'kristallbaum', 'monolith', 'tempel', 'sternwarte', 'schwebestein', 'bruecke', 'altar'];
-const SACHEN = { edelstein: 460, herz: 20, magnet: 12, muenze: 160, truhe: 12, splitter: 320, kugel: 620, sichel: 140, meteor: 40, mine: 70, dorn: 260, irrlicht: 14, waldherz: 4, wurfhammer: 24, feder: 220, turm: 24, zahnrad: 60, leuchtpilz: 24 };
+const SACHEN = { edelstein: 460, herz: 20, magnet: 12, muenze: 160, truhe: 12, splitter: 320, kugel: 620, sichel: 140, meteor: 40, mine: 70, dorn: 260, irrlicht: 14, waldherz: 4, wurfhammer: 24, feder: 220, turm: 24, zahnrad: 60, leuchtpilz: 24, sonnenkeim: 2 };
 const EIGENFARBE = new Set(['wurfhammer', 'zahnrad']); // bemalte Geschosse, die nicht eingefärbt werden
 const XPTON = { 1: ton('#5ad8ff'), 5: ton('#7dff8a'), 25: ton('#ffb03a') }, KANN_OBEN = new Set(['attack1', 'attack2', 'attack3', 'cast']);
 const drehung = (a) => Math.PI / 2 - a; // Spielwinkel -> Drehung um die Hochachse (Modelle blicken nach +z)
@@ -31,9 +33,9 @@ export class Darstellung {
     await Promise.all(['wald', 'asche', 'sterne', 'weg'].map(async (k) => { const t = await lader.loadAsync(`assets/boden/${k}.jpg`); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.texturen[k] = t; }));
     const S = this.szene; this.scharen = {}; this.sachen = {};
     for (const k of HELDEN) this.scharen[k] = new Figurenschar(S, this.m[k], 10, { umrissBreite: 0.024, rand: '#ffe2b0', randStaerke: 0.55 });
-    for (const k of ARTEN) this.scharen[k] = new Figurenschar(S, this.m[k], k === 'tintling' ? MAX_GEGNER + 60 : 260, { rand: '#a9b4ff', randStaerke: 0.75, umrissFarbe: '#16071c', umrissBreite: 0.034, glut: 1.9 });
+    for (const k of ARTEN) this.scharen[k] = new Figurenschar(S, this.m[k], GEGNER[k].schwarm ? MAX_GEGNER + 60 : 260, { rand: '#a9b4ff', randStaerke: 0.75, umrissFarbe: '#16071c', umrissBreite: 0.034, glut: 1.9 });
     for (const k of BOSSE) this.scharen[k] = new Figurenschar(S, this.m[k], 2, { rand: '#ffb0a0', randStaerke: 0.6, umrissFarbe: '#1a0612', umrissBreite: 0.05, glut: 2.1 });
-    for (const k in SACHEN) this.sachen[k] = new Dinge(S, this.m[k], SACHEN[k], { schatten: ['truhe', 'dorn', 'meteor', 'waldherz', 'turm', 'leuchtpilz'].includes(k), glut: ['splitter', 'kugel', 'sichel', 'feder'].includes(k) ? 2.6 : 1.8 });
+    for (const k in SACHEN) this.sachen[k] = new Dinge(S, this.m[k], SACHEN[k], { schatten: ['truhe', 'dorn', 'meteor', 'waldherz', 'turm', 'leuchtpilz', 'sonnenkeim'].includes(k), glut: ['splitter', 'kugel', 'sichel', 'feder'].includes(k) ? 2.6 : 1.8 });
     const atlas = baueAtlas();
     this.licht = new Partikel(S, 5200, true, atlas); this.staub = new Partikel(S, 1300, false, atlas); this.zeichen = new Bodenzeichen(S, 620); this.linien = new Linien(S, 900); this.zahlen = new Zahlen(S, 700);
     this.leeren();
@@ -148,6 +150,7 @@ export class Darstellung {
       else if (w.form === 'linie') Z.dazu(ZEICHEN.linie, w.x, y, w.y, w.laenge / 2, w.breite / 2, w.a, f, a, k);
       else Z.dazu(ZEICHEN.kegel, w.x, y, w.y, w.r, w.r, w.a, f, w.winkel / 2, k);
     }
+    if (G.auftrag) this.auftrag(G.auftrag, dt);
     if (G.altar) { const A = G.altar; Z.dazu(ZEICHEN.rune, A.x, 0.08, A.y, A.r, A.r, 0, ton('#ffd45a'), 1, A.laden / 7); this.linien.strecke([A.x, 0, A.y], [A.x, 24, A.y], 0.55 + Math.sin(t * 3) * 0.1, ton('#ffb83a'), dt * 1.6 + 0.01, 0.15); if (Math.random() < 0.5) { const a = rnd(0, TAU); this.licht.neu({ x: A.x + Math.cos(a) * A.r, y: 0.1, z: A.y + Math.sin(a) * A.r, vy: rnd(1, 3), zeit: 1, s0: 0.12, farbe: ton('#ffd45a') }); } S.edelstein.dazu(A.x, 1.5 + Math.sin(t * 2) * 0.15, A.y, t, 2.4, ton('#ffc23a')); }
     if (G.portal) { const q = G.portal, k = 1; Z.dazu(ZEICHEN.portal, q.x, 0.1, q.y, 2.1, 2.1, 0, ton('#ffc23a'), 1, k); if (Math.random() < 0.8) { const a = rnd(0, TAU), r = rnd(0.4, 2); this.licht.neu({ x: q.x + Math.cos(a) * r, y: 0.1, z: q.y + Math.sin(a) * r, vy: rnd(2, 6), zeit: 0.9, s0: 0.14, farbe: ton('#ffd45a'), form: FORM.funke }); } this.linien.strecke([q.x, 0, q.y], [q.x, 20, q.y], 0.8, ton('#ffc86a'), dt * 1.6 + 0.01, 0.2); }
 
@@ -162,7 +165,28 @@ export class Darstellung {
     for (const k of s.klingen) { S.sichel.dazu(k.x, 0.85, k.y, drehung(k.a) - Math.PI / 2, 1.05 * s.stats.area, ton('#ffd45a')); if (Math.random() < dt * 30) this.licht.neu({ x: k.x, y: 0.85, z: k.y, zeit: 0.22, s0: 0.3, farbe: ton('#ffb83a'), a: 0.5, form: FORM.glut }); }
     s.lichter.forEach((l) => { const y = 1.5 + Math.sin(t * 3 + l.x) * 0.15; S.irrlicht.dazu(l.x, y, l.y, drehung(l.a), 1); if (Math.random() < dt * 24) this.licht.neu({ x: l.x, y, z: l.y, vy: 0.6, zeit: 0.5, s0: 0.3, farbe: ton('#8fc8ff'), a: 0.4 }); });
     if (s.bluete) { const b = s.bluete, k = Math.min(1, b.t * 3) * Math.min(1, (b.dauer - b.t) * 3), pl = k < 1 ? k * (1 + Math.sin(k * 3.1) * 0.3) : 1 + Math.sin(t * 4) * 0.03; S.waldherz.dazu(b.x, 0, b.y, b.t * 0.4, 1.5 * pl); }
+    const R = s.relikte, lebt = s.p.hp > 0 && !s.weg;
+    if (R.sternfreund && lebt) { const o = sternOrt(s.p, t), y = 1.6 + Math.sin(t * 4) * 0.12; S.edelstein.dazu(o.x, y, o.y, t * 3, 1.15, ton('#ffd45a')); if (Math.random() < dt * 20) this.licht.neu({ x: o.x, y, z: o.y, vy: 0.5, zeit: 0.45, s0: 0.26, farbe: ton('#ffe27a'), a: 0.5 }); }
+    if (R.lichtschild && lebt && s.schildIn <= 0) Z.dazu(ZEICHEN.rune, s.p.x, this.hoehe(s.p.x, s.p.y) + 0.08, s.p.y, 1.15, 1.15, 0, ton('#ffe27a'), 0.6, 1);
     for (const q of s.strahlen) Z.dazu(ZEICHEN.strahl, s.p.x, 0.6, s.p.y, q.len / 2, q.breite, q.a, ton(q.farbe), 0.95, 0.12 + Math.sin(t * 40) * 0.05);
+  }
+
+  /** Ziele des laufenden Auftrags. Nachtpfähle und der Dieb selbst werden mit den Gegnern gezeichnet. */
+  auftrag(A, dt) {
+    const S = this.sachen, Z = this.zeichen, t = this.zeit, y = this.hoehe(A.x, A.y), gold = ton('#ffd45a');
+    const saeule = (x, z, f, breite = 0.45) => this.linien.strecke([x, 0, z], [x, 22, z], breite + Math.sin(t * 3) * 0.08, f, dt * 1.6 + 0.01, 0.15);
+    const funke = (x, h, z, mehr) => this.licht.neu({ x, y: y + h, z, zeit: 0.8, s0: 0.13, farbe: gold, ...mehr });
+    if (A.art === 'schuetzen') {
+      const w = A.blitz * Math.sin(t * 55) * 0.09, gr = 1.5 + A.stand * 1.1;
+      S.sonnenkeim.dazu(A.x + w, y, A.y, t * 0.25, gr * (1 + Math.sin(t * 2.4) * 0.025)); Z.dazu(ZEICHEN.rune, A.x, y + 0.08, A.y, 3.4, 3.4, 0, A.blitz > 0.1 ? ton('#ff7a5a') : gold, 0.9, A.stand);
+      if (!A.an) saeule(A.x, A.y, ton('#ffb83a'));
+      if (Math.random() < dt * (8 + A.stand * 40)) { const a = rnd(0, TAU); funke(A.x + Math.cos(a) * 0.5, rnd(0.6, 1.4) * gr * 0.7, A.y + Math.sin(a) * 0.5, { vy: rnd(0.6, 1.8) }); }
+    } else if (A.art === 'geleit') {
+      S.irrlicht.dazu(A.x, y + 1.5 + Math.sin(t * 3) * 0.15, A.y, t, 2.3); Z.dazu(ZEICHEN.rune, A.x, y + 0.08, A.y, 4.6, 4.6, 0, ton(A.an ? '#8fdcff' : '#b0a8d8'), A.an ? 0.7 : 0.45, A.stand);
+      Z.dazu(ZEICHEN.portal, A.zx, this.hoehe(A.zx, A.zy) + 0.1, A.zy, 1.7, 1.7, 0, ton('#8fdcff'), 0.9, 1); saeule(A.zx, A.zy, ton('#7ac8ff'));
+      if (Math.random() < dt * 40) funke(A.x + rnd(-0.3, 0.3), 1.4, A.y + rnd(-0.3, 0.3), { vy: 0.7, s0: 0.3, farbe: ton('#8fc8ff'), a: 0.5 });
+    } else if (A.art === 'pfaehle') saeule(A.x, A.y, ton('#d25aff'), 0.3);
+    else { Z.dazu(ZEICHEN.rune, A.x, y + 0.08, A.y, 1.1, 1.1, t, gold, 0.8, 1); if (Math.random() < dt * 30) funke(A.x, 0.8, A.y, { vx: rnd(-1, 1), vz: rnd(-1, 1), vy: rnd(0.5, 2), form: FORM.funke }); }
   }
 
   /** Der Sonnenkristall der Sonnenwacht; je schwächer, desto röter und unruhiger. */

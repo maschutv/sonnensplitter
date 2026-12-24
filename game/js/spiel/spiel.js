@@ -12,7 +12,10 @@ import { baueGelaende } from './gelaende.js';
 import { werteFuer, xpFuer } from './aufstieg.js';
 import { bewegeHeld } from './held.js';
 import { wirkeFaehigkeiten, bewegeMinen } from './faehigkeiten.js';
-import { wellen, bewegeGegner, istBossZeit, neuerGegner } from './schwarm.js';
+import { wellen, bewegeGegner, istBossZeit, neuerGegner, schwarmArt } from './schwarm.js';
+import { nachlass } from './verhalten.js';
+import { starteAuftrag, schrittAuftrag, beendeAuftrag } from './auftrag.js';
+import { wirkeRelikte } from './relikte.js';
 import { rufeBoss, bewegeBoss } from './bosse.js';
 import { ablauf, neueHaerte } from './modi.js';
 import { als, lebende, naechsteFigur, neuerSpieler, verbindeSpieler, halteZusammen, berechneMitte, MAX_SPIELER } from './spieler.js';
@@ -24,6 +27,7 @@ const ALTAR_LADEN = 7;
 /**
  * Neuer Lauf. helden: eine Kennung oder eine Liste (ein Eintrag je Spieler).
  * modus: { art: 'level', nr } | { art: 'reise' | 'jagd' } | { art: 'endlos' | 'wacht', welt } | tagesprobe(datum)
+ * gekauft: Käufe im Sonnenschrein, eine Liste mit einem Eintrag je Held (oder ein Eintrag für alle)
  * online: { spieler: [{ name, gekauft }] } = jeder an seinem eigenen Bildschirm; freies Laufen, keine Zeitlupe.
  */
 export function createGame(helden, gekauft = {}, seed = (Math.random() * 1e9) | 0, modus = { art: 'reise' }, online = null) {
@@ -42,7 +46,7 @@ function betreteAbschnitt(G, i) {
   const A = ablauf(G);
   G.abschnitt = i; G.weltIdx = A.welt(G, i); G.welt = WELTEN[G.weltIdx];
   G.T = baueGelaende(G.welt, G.seed + i * 7919);
-  Object.assign(G, { gegner: [], schuesse: [], feindschuesse: [], zonen: [], warnungen: [], beute: [], minen: [], zeitplan: [], boss: null, bossTot: false, portal: null, siegIn: 0, stageZeit: 0, spawnTakt: 0, ereignisTakt: 6, naechsterElite: 55, altar: null, altarNr: 0, altarTakt: 32, zeitlupe: 0 });
+  Object.assign(G, { gegner: [], schuesse: [], feindschuesse: [], zonen: [], warnungen: [], beute: [], minen: [], zeitplan: [], boss: null, bossTot: false, portal: null, siegIn: 0, stageZeit: 0, spawnTakt: 0, ereignisTakt: 6, naechsterElite: 55, altar: null, altarNr: 0, auftrag: null, ereignisNr: 0, altarTakt: 24, zeitlupe: 0 });
   neueHaerte(G);
   G.spieler.forEach((s, k) => {
     raeumeAuf(s);
@@ -97,7 +101,7 @@ function schritt(G, dt, eingaben) {
   if (istBossZeit(G)) rufeBoss(G);
   bewegeGegner(G, dt);
   bewegeBoss(G, dt);
-  for (const s of lebende(G)) als(G, s, () => wirkeFaehigkeiten(G, dt));
+  for (const s of lebende(G)) als(G, s, () => { wirkeFaehigkeiten(G, dt); wirkeRelikte(G, dt); });
   bewegeMinen(G, dt);
   bewegeSchuesse(G, dt);
   bewegeFeindschuesse(G, dt);
@@ -105,10 +109,11 @@ function schritt(G, dt, eingaben) {
   bewegeWarnungen(G, dt);
   for (const s of G.spieler) if (s.bluete && (s.bluete.t += dt) > s.bluete.dauer) s.bluete = null;
 
+  if (!G.bossTot) for (const e of [...G.gegner]) if (e.dead && !e.boss && !e.still) nachlass(G, e);
   if (G.boss?.dead) bossBesiegt(G);
   G.gegner = G.gegner.filter((e) => !e.dead && !(e.hp <= 0 && !e.boss));
   if (G.rausch.t > 0 && (G.rausch.t -= dt) <= 0) G.rausch.n = 0;
-  if (A.altaere) altaere(G, dt);
+  if (A.altaere) ereignisse(G, dt);
   sammeln(G, dt);
   if (G.portal && lebende(G).some(({ p }) => Math.hypot(p.x - G.portal.x, p.y - G.portal.y) < 1.8) && (G.portal.t += dt) > 0.4) G.ergebnis = G.abschnitt >= A.abschnitte - 1 ? 'sieg' : 'welt';
   if (G.siegIn > 0 && (G.siegIn -= dt) <= 0 && !G.ergebnis) G.ergebnis = 'sieg';
@@ -154,19 +159,22 @@ function bossBesiegt(G) {
   G.portal = { x: platz.x, y: platz.y, t: 0 };
 }
 
-// ------------------------------------------------------------------ Sonnenaltäre
-function altaere(G, dt) {
+// ------------------------------------------------------------------ Aufträge und Sonnenaltäre im Wechsel
+const PAUSE = 22; // Sekunden zwischen zwei Ereignissen
+function ereignisse(G, dt) {
+  if (G.auftrag) { if (G.boss || G.bossTot) beendeAuftrag(G); else if (schrittAuftrag(G, dt)) G.altarTakt = PAUSE; return; }
   if (!G.altar) {
-    if (G.altarNr >= G.T.altaere.length || G.boss || G.bossTot) return;
+    if (G.boss || G.bossTot) return;
     G.altarTakt -= dt;
     if (G.altarTakt > 0) return;
+    if (G.ereignisNr++ % 2 === 0 || G.altarNr >= G.T.altaere.length) return starteAuftrag(G);
     G.altar = { ...G.T.altaere[G.altarNr++], laden: 0, rest: 55 };
     emit(G, 'ansage', { text: 'Ein Sonnenaltar erwacht', art: 'altar' }); emit(G, 'altar', { x: G.altar.x, y: G.altar.y });
     return;
   }
   const A = G.altar, drin = lebende(G).some(({ p }) => Math.hypot(p.x - A.x, p.y - A.y) < A.r);
   if (drin) {
-    if (A.laden === 0) for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; neuerGegner(G, i % 4 ? 'tintling' : Object.keys(ablauf(G).mischung(G)[0])[1] || 'tintling', A.x + Math.cos(a) * 14, A.y + Math.sin(a) * 14); }
+    if (A.laden === 0) for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; neuerGegner(G, i % 4 ? schwarmArt(G) : Object.keys(ablauf(G).mischung(G)[0])[1] || schwarmArt(G), A.x + Math.cos(a) * 14, A.y + Math.sin(a) * 14); }
     A.laden += dt;
   } else { A.laden = Math.max(A.laden > 0 ? 0.01 : 0, A.laden - dt * 0.5); A.rest -= dt; }
   if (A.laden >= ALTAR_LADEN) {
@@ -174,8 +182,8 @@ function altaere(G, dt) {
     segen(G);
     G.gitter.query(A.x, A.y, 11, (e) => { if (!e.boss) { e.vx += ((e.x - A.x) * 4) / e.masse; e.vy += ((e.y - A.y) * 4) / e.masse; e.langsam = 2; e.langsamF = 0.4; } });
     emit(G, 'beben', { x: A.x, y: A.y, r: 11, farbe: '#ffd45a', gross: true }); wucht(G, 0.05, 0.5);
-    G.altar = null; G.altarTakt = 34;
-  } else if (A.rest <= 0) { emit(G, 'ansage', { text: 'Der Altar ist erloschen', art: 'altar' }); G.altar = null; G.altarTakt = 24; }
+    G.altar = null; G.altarTakt = PAUSE;
+  } else if (A.rest <= 0) { emit(G, 'ansage', { text: 'Der Altar ist erloschen', art: 'altar' }); G.altar = null; G.altarTakt = PAUSE; }
 }
 export const altarAnteil = (A) => A.laden / ALTAR_LADEN;
 const segen = (G) => { for (const s of G.spieler) s.segenOffen++; };
@@ -215,7 +223,7 @@ function nimm(G, b) {
 
 /** Ein Mitspieler hat die Online-Runde verlassen: Seine Figur verschwindet, die anderen spielen weiter. */
 export function verlasse(G, s) {
-  Object.assign(s, { weg: true, stufenOffen: 0, segenOffen: 0, startkarten: 0 });
+  Object.assign(s, { weg: true, reliktOffen: 0, stufenOffen: 0, segenOffen: 0, startkarten: 0 });
   Object.assign(s.p, { hp: 0, unten: false, rettung: 0, rAktiv: 0, sprung: null, roll: 0, angriff: null });
   raeumeAuf(s);
   if (G.spieler.every((q) => q.p.hp <= 0)) G.ergebnis ??= 'gefallen';

@@ -9,7 +9,7 @@ export class Gitter {
   rebuild(items) {
     for (const b of this.cells.values()) b.length = 0;
     this.maxR = 0;
-    for (const e of items) if (!e.dead) this.insert(e);
+    for (const e of items) if (!e.dead && !e.tief) this.insert(e); // Eingegrabene sind nicht zu treffen
   }
 
   insert(e) {

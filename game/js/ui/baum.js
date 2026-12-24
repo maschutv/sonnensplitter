@@ -1,5 +1,6 @@
 // Der Fertigkeitenbaum als Übersicht: aus der Heldenwahl (alles, was der Held lernen kann) und aus der Pause (was schon gelernt ist).
 
+import { EVO_AB } from '../spiel/aufstieg.js';
 import { BAUM, WEG_AB } from '../daten/baum.js';
 import { HELDEN } from '../daten/helden.js';
 import { FAEHIGKEITEN, MAX_STUFE } from '../daten/ausbau.js';
@@ -28,7 +29,7 @@ export class Baumansicht {
     $('#baum h2').textContent = held.name;
     $('#baum header p').textContent = this.lauf ? 'Was du in diesem Lauf gelernt hast. Blasses fehlt noch.' : `Jede Karte beim Aufstieg stammt aus diesem Baum. Q und R gabeln sich ab Stufe ${WEG_AB}: Du wählst einen von zwei Wegen.`;
     const stamm = neu('div', 'stamm'), krone = neu('div', 'krone'), wurzel = neu('div', 'wurzel');
-    stamm.append(this.ast('held', [this.evo('held', 'ab Heldenstufe 18')]), ...['q', 'r'].map((a) => this.ast(a, ['a', 'b'].map((w) => this.weg(a, w)))));
+    stamm.append(this.ast('held', [this.evo('held', `ab Heldenstufe ${EVO_AB}`)]), ...['q', 'r'].map((a) => this.ast(a, ['a', 'b'].map((w) => this.weg(a, w)))));
     krone.append(...B.faehigkeiten.map((id) => { const p = FAEHIGKEITEN[id].passiv; return this.ast(id, [this.evo(id, `mit ${beschrifte(held, p).name}`, !!stand.passive[p])]); }));
     wurzel.append(...B.passive.map((id) => { const b = beschrifte(held, id), n = stand.passive[id] || 0, d = this.knoten(b, b.name, b.text, n > 0); if (this.lauf) d.lastChild.append(punkte(n, MAX_STUFE)); return d; }));
     $('#baum .aeste').replaceChildren(stamm, krone, wurzel);

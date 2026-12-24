@@ -1,13 +1,13 @@
 // Einfacher Spielautomat für Tests und Balance: weicht aus, sammelt, nutzt Fähigkeiten, wählt Karten.
 import { createGame, update, naechsteWelt } from '../game/js/spiel/spiel.js';
-import { zieheAngebote, nimmAngebot, naechsteKarte } from '../game/js/spiel/aufstieg.js';
+import { angeboteFuer, nimmAngebot, naechsteKarte } from '../game/js/spiel/aufstieg.js';
 import { rolle, wirkeQ, wirkeR } from '../game/js/spiel/held.js';
 import { inWarnung } from '../game/js/spiel/kampf.js';
 import { als } from '../game/js/spiel/spieler.js';
 
 import { flussMitte, untergrund, FLUSS_BREITE } from '../game/js/spiel/gelaende.js';
 
-const RANG = { weg: -1, evo: 0, faehigkeit: 1, passiv: 2, gold: 3, heilung: 4 };
+const RANG = { weg: -1, relikt: 0, evo: 0, faehigkeit: 1, passiv: 2, gold: 3, heilung: 4 };
 
 export function steuere(G) {
   const p = G.p; let x = 0, y = 0;
@@ -21,6 +21,7 @@ export function steuere(G) {
   const lava = G.welt.fluss.schaden > 0, ufer = (qx, qy) => Math.sign(qy - flussMitte(G.T, qx));
   let zx = null, zy = null, bd = 1e9;
   if (G.portal && (!G.beute.length || G.portal.t > 0 || G.zeit > (G.portal.robo ??= G.zeit + 8))) { zx = G.portal.x; zy = G.portal.y; }
+  else if (G.auftrag && !freund) { const A = G.auftrag, a = A.art === 'geleit' ? 0 : G.zeit * 0.5, r = { schuetzen: 2.5, geleit: 1.2, pfaehle: 2.4, dieb: 0 }[A.art]; zx = A.x + Math.cos(a) * r; zy = A.y + Math.sin(a) * r; }
   else if (G.altar) { zx = G.altar.x + 1.6; zy = G.altar.y; }
   else if (freund) { zx = freund.x; zy = freund.y; }
   else for (const b of G.beute) { if (lava && (ufer(b.x, b.y) !== ufer(p.x, p.y) || Math.abs(b.y - flussMitte(G.T, b.x)) < FLUSS_BREITE * 0.6)) continue; const d = Math.hypot(b.x - p.x, b.y - p.y); if (d < bd) { bd = d; zx = b.x; zy = b.y; } }
@@ -59,5 +60,5 @@ export function lauf(helden, { gekauft = {}, seed = 1, modus, maxZeit = 1500, dt
 
 /** Nimmt immer die Karte mit dem höchsten Rang; an einer Gabelung den Weg `weg` ('a', 'b' oder ausgelost). */
 export function waehleKarten(G, weg = Math.random() < 0.5 ? 'a' : 'b') {
-  for (const s of G.spieler) while (naechsteKarte(s)) als(G, s, () => nimmAngebot(G, zieheAngebote(G).filter((a) => a.art !== 'weg' || a.weg === weg).sort((a, b) => RANG[a.art] - RANG[b.art] || b.stufe - a.stufe)[0]));
+  for (const s of G.spieler) for (let art; (art = naechsteKarte(s));) als(G, s, () => nimmAngebot(G, angeboteFuer(G, art).filter((a) => a.art !== 'weg' || a.weg === weg).sort((a, b) => RANG[a.art] - RANG[b.art] || b.stufe - a.stufe)[0]));
 }

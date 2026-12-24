@@ -19,14 +19,14 @@ export class Online {
     this.spiel = spiel; this.runde = null; const { stand, schirme } = spiel;
     this.ansicht = new Raumansicht(stand, {
       sichere: () => spiel.sichere(), gruende: () => this.gruende(), tritt: (code) => this.tritt(code), verlasse: () => this.verlasse(), ladeEin: () => this.ladeEin(), bestaetige: (a) => this.bestaetige(a),
-      held: (id) => { stand.held = id; spiel.sichere(); this.runde.waehleHeld(id); spiel.klang.menue('klick'); }, modi: () => schirme.oeffne('modi'), starte: () => this.runde.starte(),
+      held: (id) => { stand.held = id; spiel.sichere(); this.runde.waehleHeld(id, { ...stand.schrein[id].gekauft }); spiel.klang.menue('klick'); }, modi: () => schirme.oeffne('modi'), starte: () => this.runde.starte(),
     });
     addEventListener('pagehide', () => this.runde?.schliesse());
   }
 
   get gastgeber() { return this.runde instanceof Gastgeber; }
   get laeuft() { return !!this.runde?.G; }
-  get ich() { const { stand } = this.spiel; return { name: stand.name || 'Namenlos', held: stand.held, gekauft: { ...stand.gekauft } }; }
+  get ich() { const { stand } = this.spiel; return { name: stand.name || 'Namenlos', held: stand.held, gekauft: { ...stand.schrein[stand.held].gekauft } }; }
 
   // ---------------------------------------------------------------- Zusammenfinden
   async gruende() {

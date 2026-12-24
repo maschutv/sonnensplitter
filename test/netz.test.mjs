@@ -57,7 +57,7 @@ test('Namen: Steuerzeichen und Überlänge verschwinden', () => {
 test('Nachrichten: nur bekannte Arten, nur erlaubte Werte, keine fremden Felder', () => {
   assert.equal(liesVomGast({ t: 'constructor' }), null); assert.equal(liesVomGast({ t: '__proto__' }), null); assert.equal(liesVomGast(null), null);
   assert.equal(liesVomGast({ t: 'karte', hand: 1, i: 3 }), null); assert.equal(liesVomGast({ t: 'karte', hand: 1.5, i: 0 }), null);
-  assert.deepEqual(liesVomGast({ t: 'held', held: 'liss', mehr: 1 }), { t: 'held', held: 'liss' });
+  assert.deepEqual(JSON.parse(JSON.stringify(liesVomGast({ t: 'held', held: 'liss', gekauft: { kraft: 2, boese: 9 }, mehr: 1 }))), { t: 'held', held: 'liss', gekauft: { kraft: 2 } });
   assert.equal(liesVomGast({ t: 'start' }), null, 'Ein Gast kann keinen Lauf starten');
   assert.equal(liesVomGastgeber({ t: 'raum', du: 0, sitze: [], modus: { art: 'level', nr: 99 } }), null);
   assert.equal(liesVomGastgeber({ t: 'raum', du: 0, sitze: [], modus: { art: 'tag', datum: '2026-12-24', regeln: ['x'] } }).modus.regeln.length, 2);

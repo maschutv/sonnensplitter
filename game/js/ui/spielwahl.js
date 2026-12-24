@@ -8,6 +8,7 @@ import { geraete, geraetName } from '../core/eingabe.js';
 import { MAX_SPIELER } from '../spiel/spieler.js';
 import { SPIELERFARBEN } from '../grafik/darstellung.js';
 import { fmtTime } from '../core/util.js';
+import { GEGNER, SCHAREN } from '../daten/gegner.js';
 import { neu, mitFokus } from './symbole.js';
 
 const $ = (s) => document.querySelector(s);
@@ -35,12 +36,12 @@ export class Modiwahl {
     const b = neu('button', `kachel k-${WELTEN[welt].id}${an ? ' an' : ''}`); b.disabled = !offen; b.append(neu('b', '', oben), neu('span', '', unten)); b.onclick = klick; return b;
   }
   level() {
-    const { wahl, beste } = this.stand;
-    return NAECHTE.map((name, n) => {
+    const { wahl, beste } = this.stand, [arten, gast] = SCHAREN[wahl.nr], namen = [...arten, gast].filter(Boolean).map((typ) => GEGNER[typ].name);
+    return [...NAECHTE.map((name, n) => {
       const r = neu('div', 'nacht'), l = LEVEL.filter((x) => x.nacht === n); r.append(neu('h4', '', name));
       r.append(...l.map((x) => { const offen = levelOffen(this.stand, x.nr); return this.kachel(x.welt, `${x.nr + 1}  ${WELTEN[x.welt].name}`, !offen ? `Erst Level ${x.nr} schaffen` : beste.level[x.nr] ? `Geschafft in ${fmtTime(beste.level[x.nr])}` : 'Offen', offen, wahl.nr === x.nr, () => this.setze({ nr: x.nr })); }));
       return r;
-    });
+    }), neu('p', 'lauert', `In Level ${wahl.nr + 1} lauern ${namen.slice(0, -1).join(', ')} und ${namen.at(-1)}.`)];
   }
   welten() {
     const { wahl, beste } = this.stand, r = neu('div', 'nacht'), endlos = wahl.art === 'endlos';

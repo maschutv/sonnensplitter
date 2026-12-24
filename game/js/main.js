@@ -30,7 +30,7 @@ const schirme = new Schirme(stand, {
   schirm(id) { if (id === 'raum') online.uebernimmModus(); if (G && modus !== 'menue') anzeige.versteckt(id !== null); if (id === 'helden' && !probe) { probe = createGame(stand.held, {}, 11); probe.ev.length = 0; probe.p.face = 1.2; probe.p.schutz = 0; bild.betrete(probe); } if (id === 'titel') probe = null; },
   vorschau(id) { if (!probe) return; probe.held = HELDEN.find((h) => h.id === id); probe.p.angriff = { a: 1.2, t: 0, dauer: 0.5, n: 0 }; puls = 0; bild.figuren = []; },
   sichere() { sichere(stand); },
-  kaufe(id) { const ok = kaufe(stand, id); klang.menue(ok ? 'kauf' : 'nein'); if (ok) sichere(stand); },
+  kaufe(held, id) { const ok = kaufe(stand, held, id); klang.menue(ok ? 'kauf' : 'nein'); if (ok) sichere(stand); },
   optionen() { sichere(stand); klang.stelle(stand.optionen); buehne.setzeQualitaet(stand.optionen.guete); },
   vollbild(an) { globalThis.fenster?.vollbild(an); },
   starte() {
@@ -38,7 +38,7 @@ const schirme = new Schirme(stand, {
     if (online.runde) { online.runde.modus = schirme.modi.modus(); online.runde.starte(); return; }
     const { helden } = schirme.team, wohin = schirme.modi.modus(); geraete = schirme.team.geraete; eingabe.getrennt = geraete.includes('pfeile');
     stand.held = helden[0]; stand.gespielt = true; sichere(stand); modus = 'halt';
-    blende(() => { probe = null; G = createGame(helden, stand.gekauft, undefined, wohin); bild.betrete(G); buehne.dunkel = 0; anzeige.starte(G); schirme.oeffne(null); modus = 'spiel'; endeIn = 0; });
+    blende(() => { probe = null; G = createGame(helden, helden.map((id) => stand.schrein[id].gekauft), undefined, wohin); bild.betrete(G); buehne.dunkel = 0; anzeige.starte(G); schirme.oeffne(null); modus = 'spiel'; endeIn = 0; });
   },
   weiter() { if (online.runde) return online.pause(false); if (modus === 'halt' && G) { schirme.oeffne(null); modus = 'spiel'; } },
   aufgeben() { if (online.runde) return online.aufgeben(); if (G) { G.ergebnis = 'gefallen'; abschluss(false, true); } },
@@ -102,7 +102,8 @@ function waehle() {
 
 const STAUB_MAX = 20000; // online meldet der Gastgeber den Fund; mehr ist in keinem Lauf möglich
 function abschluss(sieg, abgebrochen = false) {
-  modus = 'halt'; stand.staub += Math.min(G.staub, STAUB_MAX);
+  modus = 'halt'; const meine = new Set((G.frei ? [G.ich] : G.spieler).map((s) => s.held.id)); // online zählt nur der eigene Held
+  for (const id of meine) stand.schrein[id].staub += Math.min(G.staub, STAUB_MAX);
   const e = verbuche(stand, G.modus, { sieg, zeit: G.zeit, welle: G.welle, kristall: G.stein ? G.stein.hp / G.stein.maxHp : 0, kills: G.kills, welt: G.weltIdx });
   sichere(stand); anzeige.versteckt(true); schirme.ende(G, sieg, abgebrochen, e, online.runde && { gastgeber: online.gastgeber });
 }

@@ -173,26 +173,29 @@ def sprenger():
     return m
 
 
-def brocken():
-    """Steinriese: langsam, hält viel aus, schlägt mit beiden Fäusten auf den Boden."""
-    b = [('root', None, (0, 0, 0)), ('huefte', 'root', (0, 0, 0.62)), ('brust', 'huefte', (0, 0, 0.8)), ('kopf', 'brust', (0, -0.3, 1.45)),
+RIESE = [('root', None, (0, 0, 0)), ('huefte', 'root', (0, 0, 0.62)), ('brust', 'huefte', (0, 0, 0.8)), ('kopf', 'brust', (0, -0.3, 1.45)),
          ('oarmR', 'brust', (-0.62, 0, 1.4)), ('uarmR', 'oarmR', (-0.74, 0, 0.92)), ('oarmL', 'brust', (0.62, 0, 1.4)), ('uarmL', 'oarmL', (0.74, 0, 0.92)),
          ('beinR', 'root', (-0.27, 0, 0.62)), ('beinL', 'root', (0.27, 0, 0.62))]
 
-    def move(t):
-        s, c = sin(t), math.cos(2 * math.pi * t)
-        return {'huefte': {'r': (0, 7 * s, 7 * c), 'p': (0, 0, 0.05 * abs(s))}, 'brust': (14, 3 * s, -14 * c), 'kopf': (-10, 0, 8 * c),
-                'oarmR': (-14 - 26 * c, 8, 0), 'uarmR': (-24, 0, 0), 'oarmL': (-14 + 26 * c, -8, 0), 'uarmL': (-24, 0, 0),
-                'beinR': {'r': (34 * c, 0, 0), 'p': (0, 0, 0.12 * max(0, -s))}, 'beinL': {'r': (-34 * c, 0, 0), 'p': (0, 0, 0.12 * max(0, s))}}
 
-    def attack(t):
-        a = keys(t, (0, 0.0), (0.5, 1.0), (0.58, 1.0), (0.68, -1.0), (0.85, -1.0), (1, 0.0))
-        u, d = max(0, a), max(0, -a)
-        return {'huefte': {'p': (0, -0.1 * d, 0.06 * u - 0.14 * d)}, 'brust': (14 - 34 * u + 34 * d, 0, 0), 'kopf': (-8 - 14 * d, 0, 0),
-                'oarmR': (-150 * u - 66 * d, 10 * u, 0), 'uarmR': (-20 - 20 * u, 0, 0), 'oarmL': (-150 * u - 66 * d, -10 * u, 0), 'uarmL': (-20 - 20 * u, 0, 0),
-                'beinR': (12 * d, 0, 0), 'beinL': (-16 * d, 0, 0)}
+def riese_geht(t):
+    s, c = sin(t), math.cos(2 * math.pi * t)
+    return {'huefte': {'r': (0, 7 * s, 7 * c), 'p': (0, 0, 0.05 * abs(s))}, 'brust': (14, 3 * s, -14 * c), 'kopf': (-10, 0, 8 * c),
+            'oarmR': (-14 - 26 * c, 8, 0), 'uarmR': (-24, 0, 0), 'oarmL': (-14 + 26 * c, -8, 0), 'uarmL': (-24, 0, 0),
+            'beinR': {'r': (34 * c, 0, 0), 'p': (0, 0, 0.12 * max(0, -s))}, 'beinL': {'r': (-34 * c, 0, 0), 'p': (0, 0, 0.12 * max(0, s))}}
 
-    m = Modell('brocken', b, {'move': (1.0, True, move), 'attack': (1.1, False, attack)})
+
+def riese_schlaegt(t):
+    a = keys(t, (0, 0.0), (0.5, 1.0), (0.58, 1.0), (0.68, -1.0), (0.85, -1.0), (1, 0.0))
+    u, d = max(0, a), max(0, -a)
+    return {'huefte': {'p': (0, -0.1 * d, 0.06 * u - 0.14 * d)}, 'brust': (14 - 34 * u + 34 * d, 0, 0), 'kopf': (-8 - 14 * d, 0, 0),
+            'oarmR': (-150 * u - 66 * d, 10 * u, 0), 'uarmR': (-20 - 20 * u, 0, 0), 'oarmL': (-150 * u - 66 * d, -10 * u, 0), 'uarmL': (-20 - 20 * u, 0, 0),
+            'beinR': (12 * d, 0, 0), 'beinL': (-16 * d, 0, 0)}
+
+
+def brocken():
+    """Steinriese: langsam, hält viel aus, schlägt mit beiden Fäusten auf den Boden."""
+    m = Modell('brocken', RIESE, {'move': (1.0, True, riese_geht), 'attack': (1.1, False, riese_schlaegt)})
     st, he, g = '#56607e', '#93a2c4', '#59e6ff'
     m.rock((0, 0, 1.12), (0.62, 0.46, 0.52), st, seed=3, seg=9, rings=6, rough=0.1, bone='brust', top=he)
     m.rock((0, 0.02, 0.66), (0.4, 0.33, 0.24), '#454d69', seed=5, seg=8, rings=4, rough=0.1, bone='huefte')
@@ -242,6 +245,11 @@ def nebler():
         a = math.pi / 2 * i
         m.crystal((0.36 * math.cos(a), 0.2, 1.5 + 0.36 * math.sin(a) - 0.06), 0.035, 0.13, '#e6d5ff', seg=4, bone='ring', glow=0.9)
     return m
+
+
+def gang(beine, weite=40, hub=0.09):
+    """Laufende Beine: beine = [(knochen, phase), ...]. Liefert die Pose zur Zeit t."""
+    return lambda t: {n: {'r': (weite * sin(t, ph), 0, 0), 'p': (0, 0, hub * max(0, sin(t, ph + 0.25)))} for n, ph in beine}
 
 
 ALLE = [tintling, flitterer, dornling, spucker, sprenger, brocken, nebler]

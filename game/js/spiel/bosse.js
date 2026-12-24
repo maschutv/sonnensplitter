@@ -4,7 +4,7 @@ import { rnd, TAU, turnTo, damp, pick } from '../core/util.js';
 import { BOSSE } from '../daten/gegner.js';
 import { schiebeHeraus } from './gelaende.js';
 import { emit, wucht, verletze, feindschuss, warnung, spaeter, zone } from './kampf.js';
-import { neuerGegner } from './schwarm.js';
+import { neuerGegner, schwarmArt } from './schwarm.js';
 import { naechsteFigur, lebende, anker } from './spieler.js';
 
 export function rufeBoss(G, typ = G.welt.boss) {
@@ -45,7 +45,7 @@ const MUSTER = {
     return 2.1;
   },
   brut(G, b) {
-    spiele(b, 'cast'); const typ = { grimmwurz: 'tintling', schlackmaul: 'sprenger', vesper: 'flitterer' }[b.typ], n = b.wut ? 16 : 11;
+    spiele(b, 'cast'); const typ = schwarmArt(G), n = b.wut ? 16 : 11;
     spaeter(G, 0.6, (g) => { if (!b.dead) for (let i = 0; i < n; i++) { const a = (i / n) * TAU; neuerGegner(g, typ, b.x + Math.cos(a) * 4, b.y + Math.sin(a) * 4); } });
     return 1.9;
   },

@@ -2,10 +2,19 @@
 
 Aufbau und Technik von Sonnensplitter. Zum Spielen siehe [README](README.md).
 
-Entwickeln: `npm start` · Tests: `npm test` · Balance mit Spielautomat: `node tools/balance.mjs bram,liss 3 level 1` (Helden, Läufe, Spielart, Level oder Welt ab 0, Käufe je Gabe) · Exe: `npm run build`
+Entwickeln: `npm start` · Tests: `npm test` · Balance mit Spielautomat: `node tools/balance.mjs bram,liss 3 level 1` (Helden, Läufe, Spielart, Level oder Welt ab 0, Käufe je Gabe), alle Level auf einmal: `sh tools/tabelle.sh` · Exe: `npm run build`
 
 ## Spielarten
 Level (neun, öffnen sich der Reihe nach), Die Reise, Endlose Nacht, Sonnenwacht, Fürstenjagd, Tagesprobe. Werte und Regeln stehen in `game/js/daten/modi.js`, der Ablauf in `game/js/spiel/modi.js`. Eine neue Spielart braucht je einen Eintrag dort.
+
+## Gegner je Level
+Jedes der neun Level hat eigene Arten: `SCHAREN` in `daten/gegner.js` nennt sie, ab Level 4 kommt als Gast eine Art aus einem früheren Level dazu. Werte und Name stehen in `GEGNER`, Bewegung und Angriffe in `spiel/verhalten.js`, die Modelle in `blender/gegner*.py`. Den Schwierigkeitsausgleich je Level macht `FEIN` in `daten/modi.js`.
+
+## Aufträge und Relikte
+Alle 22 Sekunden wechseln sich Aufträge und Sonnenaltäre ab, bis der Nachtfürst kommt. Texte und Zeiten: `daten/auftraege.js`, Ablauf: `spiel/auftrag.js` (je Art `beginne` und `schritt`). Lohn ist ein Relikt aus `daten/relikte.js`; was von selbst wirkt, steht in `spiel/relikte.js`, Schutz und Schaden in `spiel/kampf.js`. Ein neues Relikt braucht ein Feld auf dem Symbolblatt `relikte.jpg` in gleicher Reihenfolge.
+
+## Sonnenschrein
+Staub und Käufe gehören je einem Helden (`stand.schrein[held]`, `core/speicher.js`). Spielstände bis Version 1.2 gehen an den zuletzt gespielten Helden.
 
 ## Fähigkeiten je Held
 Jeder Held hat eigene Fähigkeiten und einen eigenen Fertigkeitenbaum mit getrennten Ästen für Grundangriff, Q und R. Alle Werte stehen in `game/js/daten/baum.js` und `daten/ausbau.js`; `spiel/aufstieg.js` zieht daraus die Karten, `spiel/faehigkeiten.js` und `spiel/held.js` setzen sie um, `ui/baum.js` zeigt den Baum.
@@ -25,7 +34,7 @@ Alles, was einem Helden gehört, steckt in einem Spieler-Objekt (`game/js/spiel/
 - `game/js/spiel/` reine Spiellogik ohne Grafik, meldet Ereignisse über `G.ev`
 - `game/js/grafik/` Three.js: Figuren (`modelle.js`), Boden, Partikel, Kamera; `darstellung.js` übersetzt Ereignisse in Effekte
 - `game/js/klang/` Geräusche und Musik, im Programm erzeugt · `game/js/ui/` Anzeige und Menüs · `game/js/daten/` alle Werte
-- `blender/` Python-Quellen aller 52 Modelle. Neu exportieren: `blender -b -P blender/alles_exportieren.py`. Steckt Brams Hammer im Körper? `python blender/durchdringung.py`
+- `blender/` Python-Quellen aller 80 Modelle. Neu exportieren: `blender -b -P blender/alles_exportieren.py`. Steckt Brams Hammer im Körper? `python blender/durchdringung.py`
 
 ## Herkunft
 Figuren, Welten und Musik sind selbst gebaut. Titelbild, Symbole und Bodentexturen stammen aus Google Flow. Three.js (MIT) liegt in `game/vendor/three`.

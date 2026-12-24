@@ -11,7 +11,7 @@ import { Baumansicht } from './baum.js';
 import { Modiwahl, Team, modusName } from './spielwahl.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
-const QUELLE = { q: (h) => h.q.name, r: (h) => h.r.name, held: (h) => h.angriff.name, gift: () => 'Gift', brand: () => 'Brand', sonst: () => 'Sonstiges', hagel: () => 'Sternhagel' };
+const QUELLE = { q: (h) => h.q.name, r: (h) => h.r.name, held: (h) => h.angriff.name, gift: () => 'Gift', brand: () => 'Brand', sonst: () => 'Sonstiges', relikt: () => 'Relikte', hagel: () => 'Sternhagel' };
 const quellenName = (id, h) => QUELLE[id]?.(h) ?? FAEHIGKEITEN[id]?.name ?? id;
 
 export class Schirme {
@@ -33,7 +33,7 @@ export class Schirme {
   oeffne(id) {
     if (['titel', 'helden', 'pause', 'raum'].includes(this.jetzt)) this.vorher = this.jetzt;
     this.jetzt = id; for (const s of $$('.schirm')) s.classList.toggle('offen', s.id === id);
-    if (id === 'titel') this.titel(); if (id === 'modi') this.spielarten(); if (id === 'helden') this.helden(); if (id === 'werkstatt') this.werkstatt(); if (id === 'baum') this.baum.zeige(this.vorher === 'pause' ? this.lauf : null, this.team.plaetze[this.team.aktiv].held); if (id) this.tu.klang('klick');
+    if (id === 'titel') this.titel(); if (id === 'modi') this.spielarten(); if (id === 'helden') this.helden(); if (id === 'werkstatt') { this.schrein = HELDEN.find((h) => h.id === this.stand.held); this.werkstatt(); } if (id === 'baum') this.baum.zeige(this.vorher === 'pause' ? this.lauf : null, this.team.plaetze[this.team.aktiv].held); if (id) this.tu.klang('klick');
     this.tu.schirm(id);
   }
 
@@ -62,10 +62,14 @@ export class Schirme {
     this.tu.vorschau(id);
   }
 
-  werkstatt() { mitFokus($('.regal'), () => this.regal()); }
+  werkstatt() { mitFokus($('#werkstatt .reiter'), () => this.schreinReiter()); mitFokus($('.regal'), () => this.regal()); }
+  schreinReiter() {
+    $('#werkstatt .reiter').replaceChildren(...HELDEN.map((h) => { const b = neu('button', h === this.schrein ? 'an' : '', `${h.name.split(' ')[0]}  ${this.stand.schrein[h.id].staub.toLocaleString('de-DE')}`); b.style.setProperty('--held', h.farbe); b.onclick = () => { this.schrein = h; this.tu.klang('klick'); this.werkstatt(); }; return b; }));
+  }
   regal() {
-    $('#werkstatt .staub').textContent = this.stand.staub.toLocaleString('de-DE');
-    $('.regal').replaceChildren(...Object.entries(DAUERHAFT).map(([id, d]) => { const st = this.stand.gekauft[id] || 0, voll = st >= d.max, p = preis(id, st), b = neu('button'); b.disabled = voll || p > this.stand.staub; b.append(neu('b', '', d.name), neu('span', '', d.text + ' je Stufe'), punkte(st, d.max), neu('span', 'preis', voll ? 'Voll ausgebaut' : `${p} Sonnenstaub`)); b.onclick = () => { this.tu.kaufe(id); this.werkstatt(); }; return b; }));
+    const held = this.schrein, { staub, gekauft } = this.stand.schrein[held.id];
+    $('#werkstatt header p').textContent = `Dauerhafte Stärke für ${held.name.split(' ')[0]}. Jeder Held sammelt seinen eigenen Sonnenstaub. ${held.name.split(' ')[0]} hat ${staub.toLocaleString('de-DE')}.`;
+    $('.regal').replaceChildren(...Object.entries(DAUERHAFT).map(([id, d]) => { const st = gekauft[id] || 0, voll = st >= d.max, p = preis(id, st), b = neu('button'); b.disabled = voll || p > staub; b.append(neu('b', '', d.name), neu('span', '', d.text + ' je Stufe'), punkte(st, d.max), neu('span', 'preis', voll ? 'Voll ausgebaut' : `${p} Sonnenstaub`)); b.onclick = () => { this.tu.kaufe(held.id, id); this.werkstatt(); }; return b; }));
   }
 
   // ---------------------------------------------------------------- Bedienung ohne Maus
@@ -106,6 +110,6 @@ export class Schirme {
     $('#ende h2').textContent = titel; $('#ende header p').textContent = text;
     this.frei = m.art === 'level' && sieg && m.nr + 1 < LEVEL.length ? m.nr + 1 : null; const gast = !!online && !online.gastgeber; $('#nochmal').hidden = gast; $('#zumraum').hidden = !online?.gastgeber; $('#heim').textContent = online ? 'Gruppe verlassen' : 'Zum Titel'; $('#naechstes').hidden = gast || this.frei === null; $('#nochmal').classList.toggle('haupt', this.frei === null);
     const wert = G.stein ? [['Kristall', `${Math.ceil((G.stein.hp / G.stein.maxHp) * 100)} %`]] : endlos ? [['Welle', G.welle]] : [];
-    $('.bilanz').replaceChildren(this.zahlen([...wert, ['Zeit', fmtTime(G.zeit)], ['Stufe', G.p.stufe], ['Besiegt', G.kills.toLocaleString('de-DE')], ['Längster Rausch', G.rausch.best], ...(G.spieler.length > 1 ? this.anteile(G) : [['Schaden', Math.round(G.schaden).toLocaleString('de-DE')]]), ['Sonnenstaub', `+${G.staub}`]]), this.quellen(G)); this.oeffne('ende');
+    $('.bilanz').replaceChildren(this.zahlen([...wert, ['Zeit', fmtTime(G.zeit)], ['Stufe', G.p.stufe], ['Besiegt', G.kills.toLocaleString('de-DE')], ['Längster Rausch', G.rausch.best], ...(G.spieler.length > 1 ? this.anteile(G) : [['Schaden', Math.round(G.schaden).toLocaleString('de-DE')]]), [G.spieler.length > 1 && !G.frei ? 'Sonnenstaub je Held' : `Sonnenstaub für ${G.ich.held.name.split(' ')[0]}`, `+${G.staub}`]]), this.quellen(G)); this.oeffne('ende');
   }
 }

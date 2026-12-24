@@ -5,6 +5,7 @@
 // Stück nennt den Bereich, den es abdeckt. So weiß der Gast bei jedem Stück, wer darin nicht mehr vorkommt.
 
 import { GEGNER, BOSSE } from '../daten/gegner.js';
+import { AUFTRAEGE } from '../daten/auftraege.js';
 import { HELDEN } from '../daten/helden.js';
 import { Schreiber, Leser } from './puffer.js';
 
@@ -12,7 +13,7 @@ export const TAKT = 0.05, SICHT = 30, PAKET = 1100;
 export const ART = { welt: 1, gegner: 2, schuesse: 3, feindschuesse: 4, zonen: 5, warnungen: 6, minen: 7, ereignisse: 8, punkte: 9, beute: 10, eingabe: 20 };
 const ALLES = 0xffffffff;
 
-const TYPEN = [...Object.keys(GEGNER), ...Object.keys(BOSSE)], HELD_IDS = HELDEN.map((h) => h.id);
+const TYPEN = [...Object.keys(GEGNER), ...Object.keys(BOSSE)], AUFTRAG_IDS = Object.keys(AUFTRAEGE), HELD_IDS = HELDEN.map((h) => h.id);
 const CLIPS = ['move', 'attack', 'cast', 'slam', 'roar', 'death'], MODELLE = ['splitter', 'kugel', 'sichel', 'feder', 'wurfhammer', 'zahnrad'];
 const ZONEN = ['gift', 'feuer', 'sturm', 'lava', 'magnet', 'bluete', 'pilz', 'turm'], FORMEN = ['kreis', 'linie', 'kegel'], ERGEBNISSE = [null, 'gefallen', 'welt', 'sieg'];
 const SPRUENGE = ['wurf', 'wirbel'], BEUTE = ['xp', 'herz', 'magnet', 'muenze', 'truhe'], ANSAGEN = ['gefahr', 'altar', 'welle'];
@@ -25,10 +26,10 @@ const teil = (w, max) => (w / max) * 255, ganz = (b, max) => (b / 255) * max;
 /** Je Liste: schreibe(s, e) und lies(l) für einen Eintrag. Die Kennung schreibt der Rahmen. */
 const LISTEN = {
   gegner: {
-    schreibe(s, e) { s.u8(nummer(TYPEN, e.typ) | flaggen(e.elite, e.frost > 0, e.brennt > 0, e.gift) << 4).ort(e.x).ort(e.y).u8(teil(((e.face % 6.2832) + 6.2832) % 6.2832, 6.2832)).u8(nummer(CLIPS, e.clip) | Math.round(Math.min(1, e.blitz) * 15) << 3 | (e.langsam > 0 ? 128 : 0)).u8(e.s * 100); },
+    schreibe(s, e) { s.u8(nummer(TYPEN, e.typ)).u8(flaggen(e.elite, e.frost > 0, e.brennt > 0, e.gift)).ort(e.x).ort(e.y).u8(teil(((e.face % 6.2832) + 6.2832) % 6.2832, 6.2832)).u8(nummer(CLIPS, e.clip) | Math.round(Math.min(1, e.blitz) * 15) << 3 | (e.langsam > 0 ? 128 : 0)).u8(e.s * 100); },
     lies(l) {
-      const k = l.u8(), typ = TYPEN[k & 15]; if (!typ) throw new RangeError('Gegner');
-      const o = { typ, elite: hat(k, 4), frost: hat(k, 5) ? 1 : 0, brennt: hat(k, 6) ? 1 : 0, gift: hat(k, 7), x: l.ort(), y: l.ort(), face: ganz(l.u8(), 6.2832) }, c = l.u8();
+      const typ = l.aus(TYPEN), k = l.u8();
+      const o = { typ, elite: hat(k, 0), frost: hat(k, 1) ? 1 : 0, brennt: hat(k, 2) ? 1 : 0, gift: hat(k, 3), x: l.ort(), y: l.ort(), face: ganz(l.u8(), 6.2832) }, c = l.u8();
       o.clip = CLIPS[c & 7]; if (!o.clip) throw new RangeError('Bewegung');
       o.blitz = ((c >> 3) & 15) / 15; o.langsam = c & 128 ? 1 : 0; o.s = l.u8() / 100;
       return o;
@@ -86,10 +87,10 @@ export function nummeriere(G, zaehler) { for (const name of [...LISTENNAMEN, 'be
 // ------------------------------------------------------------------ Welt und Figuren
 const zeitKurz = (s, w) => s.u16(Math.max(0, w) * 1000), liesKurz = (l) => l.u16() / 1000;
 
-function schreibeFigur(s, { p, klingen, lichter, strahlen, bluete, weg, gerettet }) {
+function schreibeFigur(s, { p, klingen, lichter, strahlen, bluete, weg, gerettet, relikte, schildIn }) {
   const an = p.angriff, sp = p.sprung;
   s.u8(flaggen(p.unten, weg, p.imFluss, an, sp, p.roll > 0, p.rAktiv > 0, bluete)).ort(p.x).ort(p.y).i16(p.mx * 1000).i16(p.my * 1000).winkel(p.face).f32(p.hp).u16(p.stufe).u8(p.ult * 2.5).u8(p.rettung * 255).u8(Math.min(5, p.schutz) * 50);
-  zeitKurz(s, p.qCd); zeitKurz(s, p.qMax || 0); zeitKurz(s, p.qFrei); s.u8(p.rollen); zeitKurz(s, p.rollLaden); s.u16(gerettet);
+  zeitKurz(s, p.qCd); zeitKurz(s, p.qMax || 0); zeitKurz(s, p.qFrei); s.u8(p.rollen); zeitKurz(s, p.rollLaden); s.u16(gerettet).u8(flaggen(relikte.lichtschild && schildIn <= 0));
   if (an) { s.winkel(an.a).u8(an.n); zeitKurz(s, an.t); zeitKurz(s, an.dauer); }
   if (sp) { s.u8(nummer(SPRUENGE, sp.art)).u8((sp.hoch || 0) * 50); zeitKurz(s, sp.t); zeitKurz(s, sp.dauer); }
   if (p.roll > 0) { zeitKurz(s, p.roll); s.winkel(p.rollA); }
@@ -101,7 +102,7 @@ function schreibeFigur(s, { p, klingen, lichter, strahlen, bluete, weg, gerettet
 }
 function liesFigur(l) {
   const f = l.u8(), o = { unten: hat(f, 0), weg: hat(f, 1), imFluss: hat(f, 2), x: l.ort(), y: l.ort(), mx: l.i16() / 1000, my: l.i16() / 1000, face: l.winkel(), hp: l.f32(0, 1e7), stufe: l.u16(), ult: l.u8() / 2.5, rettung: l.u8() / 255, schutz: l.u8() / 50 };
-  Object.assign(o, { qCd: liesKurz(l), qMax: liesKurz(l), qFrei: liesKurz(l), rollen: l.u8(), rollLaden: liesKurz(l), gerettet: l.u16() });
+  Object.assign(o, { qCd: liesKurz(l), qMax: liesKurz(l), qFrei: liesKurz(l), rollen: l.u8(), rollLaden: liesKurz(l), gerettet: l.u16(), schildIn: hat(l.u8(), 0) ? 0 : 1 });
   o.angriff = hat(f, 3) ? { a: l.winkel(), n: l.u8() % 3, t: liesKurz(l), dauer: liesKurz(l) + 0.001 } : null;
   o.sprung = hat(f, 4) ? { art: l.aus(SPRUENGE), hoch: l.u8() / 50, t: liesKurz(l), dauer: liesKurz(l) + 0.001 } : null;
   if (hat(f, 5)) { o.roll = liesKurz(l); o.rollA = l.winkel(); } else o.roll = 0;
@@ -116,13 +117,18 @@ function liesFigur(l) {
 export function schreibeWelt(G, lauf, ack) {
   const s = new Schreiber(1024), b = G.boss, A = G.altar, q = G.portal;
   kopf(s, ART.welt, lauf).u32(ack.nr).u16(Math.min(2, ack.seit) * 1000);
-  s.u8(flaggen(b, A, q, G.stein, G.bossTot, G.siegIn > 0, b?.wut)).u8(ERGEBNISSE.indexOf(G.ergebnis)).f32(G.stageZeit).f32(G.xp).u32(G.kills).u32(G.staub).u16(G.welle).u16(G.rausch.n).u16(G.rausch.best);
+  s.u8(flaggen(b, A, q, G.stein, G.bossTot, G.siegIn > 0, b?.wut, G.auftrag)).u8(ERGEBNISSE.indexOf(G.ergebnis)).f32(G.stageZeit).f32(G.xp).u32(G.kills).u32(G.staub).u16(G.welle).u16(G.rausch.n).u16(G.rausch.best);
   if (b) { s.u8(nummer(TYPEN, b.typ)).u32(b.nid ?? 0).f32(b.hp).f32(b.maxHp); zeitKurz(s, b.clipT % 60); }
   if (A) { s.ort(A.x).ort(A.y).u16(A.r * 100); zeitKurz(s, A.laden); }
   if (q) s.ort(q.x).ort(q.y);
+  if (G.auftrag) { const w = G.auftrag; s.u8(nummer(AUFTRAG_IDS, w.art)).u8(flaggen(w.an, w.keim)).ort(w.x).ort(w.y).ort(w.zx).ort(w.zy).u8(teil(Math.min(1, Math.max(0, w.stand)), 1)).u8(teil(w.keim ? Math.max(0, w.hp / w.maxHp) : 0, 1)).u8(teil(Math.max(0, w.blitz || 0), 1)); zeitKurz(s, w.rest); }
   if (G.stein) s.f32(G.stein.hp).u8(teil(Math.max(0, G.stein.blitz), 1));
   s.u8(G.spieler.length); for (const sp of G.spieler) schreibeFigur(s, sp);
   return s.fertig();
+}
+function liesAuftrag(l) {
+  const o = { art: l.aus(AUFTRAG_IDS) }, f = l.u8();
+  return Object.assign(o, { an: hat(f, 0), keim: hat(f, 1), x: l.ort(), y: l.ort(), zx: l.ort(), zy: l.ort(), stand: ganz(l.u8(), 1), hp: ganz(l.u8(), 1), maxHp: 1, blitz: ganz(l.u8(), 1), rest: liesKurz(l) });
 }
 function liesWelt(l) {
   const o = { ack: l.u32(), seit: l.u16() / 1000 }, f = l.u8(), e = l.u8(); if (e >= ERGEBNISSE.length) throw new RangeError('Ergebnis');
@@ -131,6 +137,7 @@ function liesWelt(l) {
   if (o.boss && !BOSSE[o.boss.typ]) throw new RangeError('Fürst');
   o.altar = hat(f, 1) ? { x: l.ort(), y: l.ort(), r: l.u16() / 100, laden: liesKurz(l) } : null;
   o.portal = hat(f, 2) ? { x: l.ort(), y: l.ort(), t: 0 } : null;
+  o.auftrag = hat(f, 7) ? liesAuftrag(l) : null;
   o.stein = hat(f, 3) ? { hp: l.f32(0, 1e6), blitz: ganz(l.u8(), 1) } : null;
   const n = l.u8(); if (n > 4) throw new RangeError('Spieler');
   o.figuren = Array.from({ length: n }, () => liesFigur(l));

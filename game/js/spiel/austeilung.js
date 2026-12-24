@@ -1,10 +1,10 @@
 // Karten austeilen: Alle offenen Aufstiege werden gleichzeitig gewählt, jeder aus seiner eigenen Hand.
 // Gilt für alle Spielformen; wer die Karten zeigt (dieser Bildschirm oder der eines Mitspielers), entscheidet `tu`.
 
-import { zieheAngebote, nimmAngebot, naechsteKarte } from './aufstieg.js';
+import { angeboteFuer, nimmAngebot, naechsteKarte } from './aufstieg.js';
 import { als } from './spieler.js';
 
-export const offeneKarten = (s) => (s.weg ? 0 : s.startkarten + s.stufenOffen + s.segenOffen);
+export const offeneKarten = (s) => (s.weg ? 0 : s.startkarten + s.reliktOffen + s.stufenOffen + s.segenOffen);
 let laufend = 0;
 
 export class Austeilung {
@@ -23,7 +23,7 @@ export class Austeilung {
   }
   /** Eine Hand: { id, art, angebote, stufe, startkarten, neuMischen }. Die Kennung schützt vor Antworten auf eine alte Hand. */
   ziehe(s, art) {
-    const hand = { id: ++laufend, art, angebote: als(this.G, s, () => zieheAngebote(this.G)), stufe: s.p.stufe - s.stufenOffen, startkarten: s.startkarten, neuMischen: s.neuMischen };
+    const hand = { id: ++laufend, art, angebote: als(this.G, s, () => angeboteFuer(this.G, art)), stufe: s.p.stufe - s.stufenOffen, startkarten: s.startkarten, neuMischen: s.neuMischen };
     this.haende.set(s.nr, hand); this.tu.zeige(s, hand);
   }
 
@@ -36,7 +36,7 @@ export class Austeilung {
   /** Diese Hand und alle weiteren Karten zu Beginn dem Zufall überlassen. */
   auslosen(s, id) {
     let h = this.hand(s, id); if (!h) return;
-    do { als(this.G, s, () => nimmAngebot(this.G, h.angebote[0])); h = { angebote: als(this.G, s, () => zieheAngebote(this.G)) }; } while (s.startkarten > 0 && naechsteKarte(s));
+    do { als(this.G, s, () => nimmAngebot(this.G, h.angebote[0])); h = { angebote: als(this.G, s, () => angeboteFuer(this.G, 'start')) }; } while (s.startkarten > 0 && naechsteKarte(s));
     this.tu.genommen(s); this.naechste(s);
   }
   /** Ein Spieler ist weg. */

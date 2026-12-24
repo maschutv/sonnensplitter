@@ -37,13 +37,22 @@ function pruefeGekauft(k) {
   return gekauft;
 }
 
+/**
+ * Sonnenschrein: Jeder Held hat seinen eigenen Staub und seine eigenen Käufe { bram: { staub, gekauft }, … }.
+ * Bis Version 1.2 galt beides für alle; ein solcher Spielstand geht an den zuletzt gespielten Helden.
+ */
+function pruefeSchrein(r, held) {
+  const neu = r.schrein && typeof r.schrein === 'object';
+  return Object.fromEntries(HELDEN.map(({ id }) => { const s = neu ? objekt(r.schrein[id]) : id === held ? r : {}; return [id, { staub: ganz(s.staub, 0, 1e7, 0), gekauft: pruefeGekauft(objekt(s.gekauft)) }]; }));
+}
+
 export function pruefe(roh) {
-  const r = roh && typeof roh === 'object' ? roh : {}, o = r.optionen && typeof r.optionen === 'object' ? r.optionen : {}, gekauft = pruefeGekauft(objekt(r.gekauft));
+  const r = roh && typeof roh === 'object' ? roh : {}, o = r.optionen && typeof r.optionen === 'object' ? r.optionen : {}, held = HELDEN.some((h) => h.id === r.held) ? r.held : 'bram';
   const level = pruefeLevel(r), w = objekt(r.wahl);
   return {
     level, beste: pruefeBeste(objekt(r.beste)),
     wahl: { art: MODI.some((m) => m.id === w.art) ? w.art : 'level', nr: ganz(w.nr, 0, Math.min(level, LEVEL.length - 1), Math.min(level, LEVEL.length - 1)), welt: ganz(w.welt, 0, Math.min(level, WELTEN.length - 1), 0) },
-    staub: ganz(r.staub, 0, 1e7, 0), gekauft, held: HELDEN.some((h) => h.id === r.held) ? r.held : 'bram', name: typeof r.name === 'string' ? saubererText(r.name, NAME_MAX) : '',
+    schrein: pruefeSchrein(r, held), held, name: typeof r.name === 'string' ? saubererText(r.name, NAME_MAX) : '',
     rekord: { welt: ganz(r.rekord?.welt, 0, 3, 0), kills: ganz(r.rekord?.kills, 0, 1e7, 0), siege: ganz(r.rekord?.siege, 0, 1e6, 0) }, gespielt: r.gespielt === true,
     optionen: { musik: zahl(o.musik, 0, 1, 0.5), klang: zahl(o.klang, 0, 1, 0.7), guete: GUETE.includes(o.guete) ? o.guete : 'hoch', wackeln: o.wackeln !== false, zahlen: o.zahlen !== false, vollbild: o.vollbild === true },
   };
@@ -82,9 +91,10 @@ export function verbuche(stand, modus, e) {
 }
 
 export const preis = (id, stufe) => Math.round(DAUERHAFT[id].preis * (1 + stufe * 0.75));
-export function kaufe(stand, id) {
-  const stufe = stand.gekauft[id] || 0;
-  if (!DAUERHAFT[id] || stufe >= DAUERHAFT[id].max || stand.staub < preis(id, stufe)) return false;
-  stand.staub -= preis(id, stufe); stand.gekauft[id] = stufe + 1;
+/** Kauft diesem Helden die nächste Stufe einer Gabe. */
+export function kaufe(stand, held, id) {
+  const s = stand.schrein[held], stufe = s.gekauft[id] || 0;
+  if (!DAUERHAFT[id] || stufe >= DAUERHAFT[id].max || s.staub < preis(id, stufe)) return false;
+  s.staub -= preis(id, stufe); s.gekauft[id] = stufe + 1;
   return true;
 }

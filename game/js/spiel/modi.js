@@ -4,11 +4,13 @@
 //   welt(G, i)      Nummer der Welt für Abschnitt i        abschnitte   wie viele Abschnitte ein Lauf hat
 //   betrete(G)      Vorbereitung beim Betreten             schritt(G, dt)  zusätzlicher Ablauf je Schritt
 //   bossZeit(G)     soll der Fürst jetzt kommen?           bossTot(G)   true = Sonnentor öffnen
-//   mischung(G)     [Mischung, Anzahl] der Gegner          uhr(G), kopf(G)  Texte für die Anzeige
+//   mischung(G)     [Mischung, Anzahl] der Gegner          schar(G)     aus welchem Level sie stammen
+//   uhr(G), kopf(G)  Texte für die Anzeige
 
 import { rnd, pick, fmtTime } from '../core/util.js';
-import { WELTEN, STAGE_TIME } from '../daten/welten.js';
-import { LEVEL, NAECHTE, REGELN, WELLENARTEN } from '../daten/modi.js';
+import { WELTEN, STAGE_TIME, TAKTE } from '../daten/welten.js';
+import { GEGNER } from '../daten/gegner.js';
+import { LEVEL, NAECHTE, REGELN, mischungFuer, wellenarten } from '../daten/modi.js';
 import { hindernis } from './gelaende.js';
 import { emit, warnung, flaeche, wucht } from './kampf.js';
 import { lebende } from './spieler.js';
@@ -19,24 +21,28 @@ export const WACHT_WELLEN = 10;
 const KRISTALL_HP = 5200;
 const WELLE_DAUER = { endlos: 34, wacht: 30 };
 
+/** Wie weit der Abschnitt fortgeschritten ist: 0 bis 5. */
+const stand = (G) => TAKTE.findLastIndex((t) => G.stageZeit >= t);
+
 const GRUND = {
   abschnitte: 1, altaere: true,
   welt: (G) => G.modus.welt || 0,
   bossZeit: (G) => G.stageZeit >= STAGE_TIME,
   bossTot: () => true,
-  mischung(G) { let w = G.welt.wellen[0]; for (const v of G.welt.wellen) if (G.stageZeit >= v[0]) w = v; return [w[1], w[2]]; },
+  mischung(G) { const n = stand(G); return [mischungFuer(this.schar(G), n), G.welt.zahlen[n]]; },
+  schar: (G) => G.weltIdx, // Nummer des Levels, dessen Gegner kommen
   uhr: (G) => (G.boss || G.bossTot ? '' : fmtTime(Math.ceil(STAGE_TIME - G.stageZeit))),
 };
 
 const ABLAUF = {
   level: {
-    welt: (G) => LEVEL[G.modus.nr].welt,
+    welt: (G) => LEVEL[G.modus.nr].welt, schar: (G) => G.modus.nr,
     betrete(G) { const l = LEVEL[G.modus.nr]; Object.assign(G.schwer, l.schwer); gibStartkarten(G, l.start); },
     kopf: (G) => `Level ${G.modus.nr + 1}, ${NAECHTE[LEVEL[G.modus.nr].nacht]}`,
   },
   reise: {
-    abschnitte: 3, welt: (G, i) => i,
-    betrete(G) { G.schwer.hp = G.welt.hpMul; G.schwer.dmg = G.welt.dmgMul; },
+    abschnitte: 3, welt: (G, i) => i, schar: (G) => G.weltIdx + 3 * Math.min(2, stand(G) >> 1), // nach und nach alle Arten der Welt
+    betrete(G) { G.schwer.hp = G.welt.hpMul; G.schwer.dmg = G.welt.dmgMul; G.schwer.boss = [0.7, 0.5, 0.36][G.weltIdx]; },
     kopf: (G) => `Welt ${G.weltIdx + 1} von 3`,
   },
   endlos: {
@@ -44,9 +50,9 @@ const ABLAUF = {
     schritt(G, dt) {
       if (G.boss || (G.wellenRest -= dt) > 0) return;
       const n = naechsteWelle(G, 1), w = n - 1;
-      G.schwer.hp = 1 + w * 0.14 + w * w * 0.032; G.schwer.dmg = 1 + w * 0.06; G.schwer.tempo = 1 + Math.min(0.3, w * 0.01);
+      G.schwer.hp = 0.7 + w * 0.08 + w * w * 0.011; G.schwer.dmg = 0.95 + w * 0.045; G.schwer.tempo = 1 + Math.min(0.3, w * 0.01);
       if (n > 1) { G.staub += 2 + (n >> 1); G.sog = Math.max(G.sog || 0, 0.8); }
-      if (n % 5 === 0) { const r = n / 5 - 1, i = (G.modus.welt + r) % 3; G.schwer.boss = [1, 0.5, 0.28][i] * 0.75 * 1.62 ** r; rufeBoss(G, WELTEN[i].boss); }
+      if (n % 5 === 0) { const r = n / 5 - 1, i = (G.modus.welt + r) % 3; G.schwer.boss = [1, 0.5, 0.28][i] * 0.55 * 1.42 ** r; rufeBoss(G, WELTEN[i].boss); }
       if (G.altarNr >= G.T.altaere.length) G.altarNr = 0; // Altäre erwachen immer wieder
     },
     bossZeit: () => false,
@@ -56,16 +62,17 @@ const ABLAUF = {
   wacht: {
     altaere: false,
     betrete(G) {
-      G.welle = 0; G.wellenRest = 2; G.schwer.reife = Infinity; G.schwer.boss = [0.55, 0.26, 0.15][G.modus.welt];
+      G.welle = 0; G.wellenRest = 2; G.schwer.reife = Infinity; G.schwer.boss = [0.42, 0.2, 0.12][G.modus.welt];
       G.stein = { x: 0, y: 0, r: 1.35, hp: KRISTALL_HP, maxHp: KRISTALL_HP, blitz: 0, stein: true };
       G.T.teile.push({ id: 'altar', x: 0, y: 0, s: 1.35, a: 0, platz: 4 }); hindernis(G.T, 0, 0, 0.95);
       for (const s of G.spieler) s.p.y += 3;
+      gibStartkarten(G, 3); // hier gibt es keine Altäre und Aufträge
     },
     schritt(G, dt) {
       const S = G.stein; S.blitz = Math.max(0, S.blitz - dt * 4);
       if (G.boss || G.bossTot || (G.wellenRest -= dt) > 0) return;
       const n = naechsteWelle(G, 0.62), w = n - 1;
-      G.schwer.hp = 1 + w * 0.17; G.schwer.dmg = 1 + w * 0.05;
+      G.schwer.hp = (0.62 + w * 0.07) * [0.78, 1, 0.9][G.modus.welt]; G.schwer.dmg = 0.9 + w * 0.035;
       if (n > 1) { S.hp = Math.min(S.maxHp, S.hp + S.maxHp * 0.12); G.staub += 3; G.sog = Math.max(G.sog || 0, 0.8); }
       if (n === WACHT_WELLEN) rufeBoss(G, G.welt.boss);
     },
@@ -75,11 +82,12 @@ const ABLAUF = {
   },
   jagd: {
     abschnitte: 3, altaere: false, welt: (G, i) => i,
-    betrete(G) { G.schwer.boss = [1.4, 1.1, 0.7][G.weltIdx]; G.schwer.hp = [1, 1.5, 2.2][G.weltIdx]; G.schwer.dmg = [0.9, 0.85, 0.95][G.weltIdx]; gibStartkarten(G, G.weltIdx ? 3 : 12); },
+    betrete(G) { G.schwer.boss = [1.25, 0.95, 0.5][G.weltIdx]; G.schwer.hp = [1, 1.5, 2.2][G.weltIdx]; G.schwer.dmg = [0.9, 0.85, 0.95][G.weltIdx]; gibStartkarten(G, G.weltIdx ? 3 : 12); },
     bossZeit: (G) => G.stageZeit >= 4,
-    mischung: () => [{ tintling: 1 }, 36], uhr: (G) => fmtTime(G.zeit), kopf: (G) => `Fürst ${G.weltIdx + 1} von 3`,
+    mischung: (G) => [mischungFuer(G.weltIdx, 0), 36], uhr: (G) => fmtTime(G.zeit), kopf: (G) => `Fürst ${G.weltIdx + 1} von 3`,
   },
   tag: {
+    schar: (G) => G.weltIdx + 3 * (G.seed % 3),
     betrete(G) {
       const l = LEVEL[G.modus.welt]; Object.assign(G.schwer, l.schwer);
       for (const id of G.modus.regeln) for (const [k, f] of Object.entries(REGELN[id].schwer || {})) G.schwer[k] *= f;
@@ -107,8 +115,8 @@ function gibStartkarten(G, n) { for (const s of G.spieler) { s.startkarten += n;
 
 /** Stellt die nächste Welle zusammen: meist gemischt, jede dritte nur aus einer Art. */
 function naechsteWelle(G, menge) {
-  const n = ++G.welle, offen = WELLENARTEN.filter((a) => a[1] <= n); let zahl = Math.min(300, 38 + n * 15), name = '';
-  if (n % 3 === 0 && n % 5) { const [typ, , , titel, f] = pick(offen); G.mix = { [typ]: 1 }; zahl *= f; name = `: ${titel}`; } else G.mix = Object.fromEntries(offen.map(([typ, ab, anteil]) => [typ, anteil * (n - ab < 2 ? 1.6 : 1)]));
+  const n = ++G.welle, offen = wellenarten(G.weltIdx).filter((a) => a[1] <= n); let zahl = Math.min(300, 38 + n * 15), name = '';
+  if (n % 3 === 0 && n % 5) { const [typ, , , f] = pick(offen); G.mix = { [typ]: 1 }; zahl *= f; name = `: ${GEGNER[typ].name}`; } else G.mix = Object.fromEntries(offen.map(([typ, ab, anteil]) => [typ, anteil * (n - ab < 2 ? 1.6 : 1)]));
   G.mixZahl = Math.max(14, zahl * menge); G.wellenRest = WELLE_DAUER[G.modus.art];
   emit(G, 'ansage', { text: `Welle ${n}${name}`, art: 'welle' });
   return n;
