@@ -12,6 +12,7 @@ import { rolle, wirkeQ, wirkeR } from './spiel/held.js';
 import { als } from './spiel/spieler.js';
 import { Anzeige } from './ui/anzeige.js';
 import { Schirme } from './ui/schirme.js';
+import { zeigeUpdate } from './ui/update.js';
 import { HELDEN } from './daten/helden.js';
 import { Online } from './online.js';
 
@@ -58,7 +59,7 @@ const online = new Online({
 // Das Fenster meldet jeden Wechsel (auch durch F11); gemerkt wird, was wirklich gilt.
 globalThis.fenster?.beiWechsel((an) => { stand.optionen.vollbild = an; sichere(stand); schirme.vollbild(an); });
 if (stand.optionen.vollbild) globalThis.fenster?.vollbild(true);
-globalThis.fenster?.beiUpdate((version) => schirme.update(version, () => globalThis.fenster.neustart()));
+globalThis.fenster?.beiUpdate((s) => zeigeUpdate(s, { suche: () => globalThis.fenster.sucheUpdate(), neustart: () => globalThis.fenster.neustart() }));
 
 /** Welcher Spieler sitzt an diesem Gerät? Allein gehören alle Geräte dem einen. */
 const spielerAn = (geraet) => (geraete.length < 2 ? G.ich : G.spieler[geraete.indexOf(geraet)]);

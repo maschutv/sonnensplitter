@@ -25,8 +25,6 @@ export class Schirme {
   }
 
   /** Zeigt an, ob das Spiel gerade im Vollbild läuft. */
-  /** Eine neue Version ist geladen; ohne Klick läuft sie ab dem nächsten Start. */
-  update(version, neustart) { $('#update p').textContent = `Version ${version} ist geladen. Sie wird beim Beenden eingesetzt. Ein Neustart jetzt dauert etwa 20 Sekunden.`; $('#update button').onclick = () => { $('#update button').disabled = true; neustart(); }; $('#update').hidden = false; }
   vollbild(an) { $('#o-vollbild').checked = an; $('#vollbild').textContent = an ? 'Fenstermodus' : 'Vollbild'; }
 
   /** Öffnet einen Bildschirm; null = nur das Spiel. */

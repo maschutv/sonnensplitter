@@ -40,9 +40,9 @@ Alles, was einem Helden gehört, steckt in einem Spieler-Objekt (`game/js/spiel/
 Figuren, Welten und Musik sind selbst gebaut. Titelbild, Symbole und Bodentexturen stammen aus Google Flow. Three.js (MIT) liegt in `game/vendor/three`.
 
 ## Sicherheit
-Kein Node-Zugriff der Spielseite (einzige Brücke: Vollbild und Online je an/aus sowie Neustart in ein Update, in `preload.cjs`), Sandbox aktiv, nur Dateien aus `game/` werden ausgeliefert. Spielstände werden beim Laden geprüft.
+Kein Node-Zugriff der Spielseite (einzige Brücke: Vollbild und Online je an/aus sowie nach Updates suchen und in ein fertiges neu starten, in `preload.cjs`), Sandbox aktiv, nur Dateien aus `game/` werden ausgeliefert. Spielstände werden beim Laden geprüft.
 
-Updates: Die fertige Exe fragt beim Start und alle sechs Stunden bei GitHub nach einer neuen Version, lädt sie im Hintergrund, prüft Größe und SHA-256 und ersetzt sich beim Beenden selbst (`aktualisierung.js`). Spielstände bleiben erhalten.
+Updates: Die fertige Exe fragt beim Start und alle sechs Stunden bei GitHub nach einer neuen Version, lädt sie im Hintergrund, prüft Größe und SHA-256 und ersetzt sich beim Beenden selbst (`aktualisierung.js`). Unten links im Titelbild stehen Version, Ladestand und der Update-Knopf (`game/js/ui/update.js`). Spielstände bleiben erhalten.
 
 Netz: Webanfragen der Spielseite sind immer gesperrt. Direkte Verbindungen (WebRTC, verschlüsselt) sind nur erlaubt, solange eine Online-Gruppe besteht. Um die eigene Internetadresse zu ermitteln, fragt das Spiel dann je einen STUN-Server von Google und Cloudflare. Mitspieler sehen diese Adresse, der Einladungscode enthält sie. Alles, was von Mitspielern kommt, wird auf Form, Größe und Häufigkeit geprüft (`test/netz.test.mjs`, `test/online.test.mjs`).
 

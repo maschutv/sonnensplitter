@@ -34,11 +34,11 @@ function waehleUpdate(antwort, aktuell) {
   return { version, adresse, groesse: paket.size, sha256 };
 }
 
-/** Schreibt den Datenstrom in eine Datei und prüft Größe und Prüfsumme. */
-async function speichereGeprueft(strom, ziel, { groesse, sha256 }) {
-  const summe = crypto.createHash('sha256'), datei = await fs.open(ziel, 'w'); let menge = 0;
+/** Schreibt den Datenstrom in eine Datei und prüft Größe und Prüfsumme. fortschritt(anteil) in ganzen Prozent. */
+async function speichereGeprueft(strom, ziel, { groesse, sha256 }, fortschritt) {
+  const summe = crypto.createHash('sha256'), datei = await fs.open(ziel, 'w'); let menge = 0, gemeldet = 0;
   try {
-    for await (const stueck of strom) { menge += stueck.length; if (menge > groesse) break; summe.update(stueck); await datei.writeFile(stueck); }
+    for await (const stueck of strom) { menge += stueck.length; if (menge > groesse) break; summe.update(stueck); await datei.writeFile(stueck); const anteil = Math.floor((menge / groesse) * 100); if (anteil > gemeldet) fortschritt((gemeldet = anteil)); }
   } finally { await datei.close(); }
   if (menge !== groesse || summe.digest('hex') !== sha256) throw new Error('Update: Prüfsumme stimmt nicht');
 }
@@ -66,8 +66,14 @@ async function ersetze(paket, ziel, geduld) {
 }
 
 class Aktualisierer {
-  /** exe: Pfad der Spieldatei; holen: fetch; bereit(version, paket): die neue Version ist geladen und geprüft. */
-  constructor({ exe, version, holen, bereit }) { Object.assign(this, { exe, version, holen, bereit, laeuft: null }); }
+  /**
+   * exe: Pfad der Spieldatei; holen: fetch; melde(stand): jeder Wechsel von `stand`.
+   * stand: { art, version?, anteil? } mit art 'wartet' | 'sucht' | 'aktuell' | 'laedt' | 'bereit' | 'fehler'.
+   * Nur bei 'bereit' liegt das geprüfte Paket vollständig neben dem Spiel.
+   */
+  constructor({ exe, version, holen, melde }) { Object.assign(this, { exe, version, holen, melde, laeuft: null, stand: { art: 'wartet' } }); }
+
+  setze(stand) { this.stand = stand; this.melde(stand); }
 
   starte() {
     // Reste eines früheren Updates; ist der Helfer noch nicht ganz beendet, klappt es nach einigen Versuchen.
@@ -81,15 +87,28 @@ class Aktualisierer {
   suche() { this.laeuft ??= this.sucheEinmal().finally(() => { this.laeuft = null; }); return this.laeuft; }
 
   async sucheEinmal() {
+    const vorher = this.stand, fertig = vorher.art === 'bereit' ? vorher : null; if (!fertig) this.setze({ art: 'sucht' }); // ein fertiges Update bleibt währenddessen einsetzbar
+    try {
+      const update = await this.frage(fertig?.version ?? this.version); if (!update) { if (!fertig) this.setze({ art: 'aktuell' }); return false; }
+      await this.lade(update); return true;
+    } catch (f) { if (this.stand !== fertig) this.setze({ art: 'fehler' }); throw f; }
+  }
+
+  /** Gibt es eine neuere Version als `als`? */
+  async frage(als) {
     const kopf = { Accept: 'application/vnd.github+json', 'User-Agent': 'Sonnensplitter' };
-    const antwort = await this.holen(ABFRAGE, { headers: kopf, signal: AbortSignal.timeout(30000) }); if (!antwort.ok) return false; // 404: noch keine Veröffentlichung
-    const update = waehleUpdate(await antwort.json(), this.version); if (!update) return false;
-    const { paket: datei } = orte(this.exe);
+    const antwort = await this.holen(ABFRAGE, { headers: kopf, signal: AbortSignal.timeout(30000) }); if (antwort.status === 404) return null; // noch keine Veröffentlichung
+    if (!antwort.ok) throw new Error(`GitHub: ${antwort.status}`);
+    return waehleUpdate(await antwort.json(), als);
+  }
+
+  async lade(update) {
+    const { version } = update, { paket: datei } = orte(this.exe), fortschritt = (anteil) => this.setze({ art: 'laedt', version, anteil }); fortschritt(0);
     try {
       const paket = await this.holen(update.adresse, { signal: AbortSignal.timeout(3600000) }); if (!paket.ok) throw new Error(`GitHub: ${paket.status}`);
-      await speichereGeprueft(paket.body, datei, update);
+      await speichereGeprueft(paket.body, datei, update, fortschritt);
     } catch (f) { await fs.rm(datei, { force: true }).catch(() => {}); throw f; }
-    this.version = update.version; this.bereit(update.version, datei); return true;
+    this.setze({ art: 'bereit', version });
   }
 }
 

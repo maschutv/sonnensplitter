@@ -4,6 +4,9 @@ Das Programm ist nicht signiert. Windows warnt deshalb beim ersten Start: „Wei
 
 ![Aschegrund](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/aschegrund.jpg)
 
+## Neu in 1.3.1
+- **Update-Knopf im Titelbild:** Unten links stehen deine Version und der Ladestand. Ein Klick sucht nach Updates oder setzt ein geladenes sofort ein
+
 ## Neu in 1.3.0
 - **Eigene Gegner in jedem Level:** 21 neue Nachtwesen, vom Pilzling bis zum Schmiedegolem
 - **Aufträge im Lauf:** beschützen, niederreißen, geleiten, jagen. Der Lohn ist eines von zwölf Relikten

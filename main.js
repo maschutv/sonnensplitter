@@ -2,8 +2,8 @@
 //
 // Sicherheit (nach der Electron-Sicherheits-Checkliste):
 //  - Die Spielseite hat keinen Node-Zugriff: nodeIntegration aus, contextIsolation an, Sandbox an.
-//  - Eine schmale Brücke (preload.cjs): zwei Schalter, Vollbild und Online, je ein Wahrheitswert, dazu der Neustart in ein
-//    fertiges Update. Sonst kann die Seite den Rechner nicht erreichen.
+//  - Eine schmale Brücke (preload.cjs): zwei Schalter, Vollbild und Online, je ein Wahrheitswert, dazu Updates suchen und
+//    der Neustart in ein fertiges Update. Sonst kann die Seite den Rechner nicht erreichen.
 //  - Inhalte kommen über ein eigenes Protokoll app://, das nur Dateien aus dem Ordner "game" ausliefert.
 //  - Navigation, neue Fenster, Downloads und alle Berechtigungsanfragen werden abgelehnt.
 //  - Alle Anfragen der Seite außer app:// werden blockiert. Nur dieser Prozess fragt GitHub nach neuen Versionen
@@ -19,7 +19,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 
 const { SCHEME, HOST, resolveGameFile } = require('./protocol.js');
-const { Aktualisierer, helferZiel, ersetze } = require('./aktualisierung.js');
+const { Aktualisierer, helferZiel, orte, ersetze } = require('./aktualisierung.js');
 
 const GAME_DIR = path.join(__dirname, 'game');
 const START_URL = `${SCHEME}://${HOST}/index.html`;
@@ -82,21 +82,27 @@ const EXE = app.isPackaged ? process.env.PORTABLE_EXECUTABLE_FILE : null;
 const HELFER = '--ersetze-alte-version', NEUSTART = '--danach-starten';
 const ZIEL = process.argv.includes(HELFER) ? helferZiel(EXE) : null; // gesetzt, wenn dieses Programm nur das Update einspielt
 const weitergeben = process.argv.slice(1).filter((a) => a !== HELFER && a !== NEUSTART);
-let update = null, neustart = false;
+let aktualisierer = null, neustart = false;
 
 const starteLos = (exe, argumente) => spawn(exe, argumente, { detached: true, stdio: 'ignore', cwd: path.dirname(exe) }).on('error', () => {}).unref();
+
+const updateBereit = () => aktualisierer?.stand.art === 'bereit';
+/** Was das Titelbild zeigt: installierte Version und Stand der Suche; 'aus' außerhalb der fertigen Exe. */
+const updateStand = () => ({ aktuell: app.getVersion(), ...(aktualisierer?.stand ?? { art: 'aus' }) });
 
 function starteAktualisierung() {
   if (!EXE) return;
   const netz = session.fromPartition('aktualisierung');
-  new Aktualisierer({
+  aktualisierer = new Aktualisierer({
     exe: EXE, version: app.getVersion(), holen: (url, o) => netz.fetch(url, { ...o, credentials: 'omit' }),
-    bereit: (version, paket) => { update = { version, paket }; win?.webContents.send('update', version); },
-  }).starte();
+    melde: () => { if (win && !win.isDestroyed()) win.webContents.send('update', updateStand()); },
+  });
+  aktualisierer.starte();
 }
-ipcMain.handle('update-stand', (event) => (erlaubt(event, true) ? update?.version ?? null : null));
-ipcMain.on('update-neustart', (event) => { if (erlaubt(event, true) && update) { neustart = true; app.quit(); } });
-app.on('will-quit', () => { if (update) starteLos(update.paket, [HELFER, ...(neustart ? [NEUSTART] : []), ...weitergeben]); });
+ipcMain.handle('update-stand', (event) => (erlaubt(event, true) ? updateStand() : null));
+ipcMain.on('update-suchen', (event) => { if (erlaubt(event, true)) aktualisierer?.suche().catch(() => {}); }); // das Ergebnis meldet `melde`
+ipcMain.on('update-neustart', (event) => { if (erlaubt(event, true) && updateBereit()) { neustart = true; app.quit(); } });
+app.on('will-quit', () => { if (updateBereit()) starteLos(orte(EXE).paket, [HELFER, ...(neustart ? [NEUSTART] : []), ...weitergeben]); });
 
 /** Der Helfer zeigt kein Fenster. Misslingt der Tausch, startet einfach wieder die alte Version. */
 async function spieleUpdateEin() {

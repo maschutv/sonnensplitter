@@ -56,7 +56,11 @@ button:disabled { opacity: .4; cursor: default; transform: none; }
 .titelblock nav { display: grid; justify-items: start; gap: 9px; }
 .titelblock nav button { min-width: 250px; text-align: left; padding-left: 32px; }
 .titelblock nav .haupt { font-size: 25px; padding: 19px 32px; min-width: 300px; }
-#update { position: absolute; right: 4vw; top: 4vh; display: grid; justify-items: start; gap: 12px; max-width: 340px; padding: 18px 22px; background: var(--tafel); border-top: 4px solid var(--gold); } #update button { padding: 12px 22px; font-size: 17px; }
+@media (max-height: 760px) { .titelblock h1 { font-size: 72px; } .titelblock > p { margin: 8px 0 18px; } .titelblock nav { gap: 7px; } .titelblock nav button { padding-top: 11px; padding-bottom: 11px; } .titelblock nav .haupt { padding-top: 14px; padding-bottom: 14px; } }
+#update { position: absolute; left: 6vw; bottom: 2.4vh; display: flex; align-items: center; gap: 14px; height: 36px; font-size: 15px; color: #e6dcff; }
+#update b { font-weight: 600; } #update button { padding: 8px 18px; font-size: 15px; } #update .balken { width: 180px; height: 11px; } #update .voll { background: linear-gradient(90deg, #ff9a2e, #ffd45a); }
+#update.bereit button { background: var(--gold); color: #180e22; animation: lockt 1.6s ease-in-out infinite alternate; } #update [hidden] { display: none; }
+@keyframes lockt { to { background: #ffe08a; } }
 #rekord { position: absolute; right: 4vw; bottom: 4vh; color: #e6dcff; text-align: right; }
 
 /* Heldenwahl: die Figur steht lebendig in der Spielwelt dahinter */
