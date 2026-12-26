@@ -4,7 +4,11 @@ import { TAU } from '../core/util.js';
 import { ablauf } from '../spiel/modi.js';
 import { SPIELERFARBEN } from '../grafik/darstellung.js';
 import { Gruppe } from './gruppe.js';
+import { Wegweiser } from './wegweiser.js';
+import { ziele } from '../spiel/ziele.js';
 import { AUFTRAEGE } from '../daten/auftraege.js';
+import { ALPHAS } from '../daten/alphas.js';
+import { KRAEFTE } from '../daten/kraefte.js';
 import { xpFuer } from '../spiel/aufstieg.js';
 import { rollLadezeit } from '../spiel/held.js';
 import { flussMitte, RADIUS } from '../spiel/gelaende.js';
@@ -17,8 +21,8 @@ const $ = (s) => document.querySelector(s);
 export class Anzeige {
   constructor() {
     this.alt = {}; this.e = {};
-    for (const [k, s] of Object.entries({ hud: '#hud', xp: '#xpleiste i', stufe: '#stufe', uhr: '#uhr', welt: '#weltname', boss: '#boss', bossName: '#boss b', bossTitel: '#boss span', bossVoll: '#boss .voll', bossNach: '#boss .nach', kills: '#kills', staub: '#staub', rausch: '#rausch', rauschZahl: '#rausch b', ansage: '#ansage', karte: '#weltkarte', pfeil: '#altarpfeil', pfeilI: '#altarpfeil i', pfeilT: '#altarpfeil span', leben: '.leben', lebenVoll: '.leben .voll', lebenNach: '.leben .nach', lebenText: '.leben span', rollen: '#rollen', stein: '#kristall', steinVoll: '#kristall .voll', steinNach: '#kristall .nach', q: '#t-q', qZahl: '#t-q em', r: '#t-r', plan: '#karte', kopf: '#kopf', faehig: '#faehigkeiten', passiv: '#passive', relikte: '#relikte', auftrag: '#auftrag', aName: '#auftrag b', aZeit: '#auftrag em', aText: '#auftrag span', aVoll: '#auftrag .voll' })) this.e[k] = $(s);
-    this.k = this.e.plan.getContext('2d'); this.kTakt = 0; this.gruppe = new Gruppe($('#gruppe'));
+    for (const [k, s] of Object.entries({ hud: '#hud', xp: '#xpleiste i', stufe: '#stufe', uhr: '#uhr', welt: '#weltname', boss: '#boss', bossName: '#boss b', bossTitel: '#boss span', bossVoll: '#boss .voll', bossNach: '#boss .nach', kills: '#kills', staub: '#staub', rausch: '#rausch', rauschZahl: '#rausch b', ansage: '#ansage', karte: '#weltkarte', leben: '.leben', lebenVoll: '.leben .voll', lebenNach: '.leben .nach', lebenText: '.leben span', rollen: '#rollen', stein: '#kristall', steinVoll: '#kristall .voll', steinNach: '#kristall .nach', q: '#t-q', qZahl: '#t-q em', r: '#t-r', plan: '#karte', kopf: '#kopf', faehig: '#faehigkeiten', passiv: '#passive', relikte: '#relikte', auftrag: '#auftrag', aName: '#auftrag b', aZeit: '#auftrag em', aText: '#auftrag span', aVoll: '#auftrag .voll', kraft: '#kraft', kName: '#kraft b', kText: '#kraft span', kVoll: '#kraft .voll' })) this.e[k] = $(s);
+    this.k = this.e.plan.getContext('2d'); this.kTakt = 0; this.gruppe = new Gruppe($('#gruppe')); this.weg = new Wegweiser($('#wegweiser'));
   }
 
   setze(k, wert, fn) { if (this.alt[k] !== wert) { this.alt[k] = wert; fn(wert); } }
@@ -26,7 +30,7 @@ export class Anzeige {
   balken(k, anteil) { this.setze(k, Math.round(Math.max(0, Math.min(1, anteil)) * 500) / 500, (v) => { this.e[k].style.transform = `scaleX(${v})`; }); }
 
   starte(G) {
-    this.alt = {}; this.e.hud.hidden = false; this.versteckt(false); this.e.kopf.src = `assets/bilder/kopf_${G.held.id}.png`; this.e.hud.style.setProperty('--held', G.held.farbe); this.e.ansage.replaceChildren(); this.e.hud.classList.toggle('koop', G.spieler.length > 1 && !G.frei); this.e.hud.classList.toggle('online', G.frei); this.e.stein.hidden = !G.stein; this.gruppe.starte(G);
+    this.alt = {}; this.weg.leere(); this.e.hud.hidden = false; this.versteckt(false); this.e.kopf.src = `assets/bilder/kopf_${G.held.id}.png`; this.e.hud.style.setProperty('--held', G.held.farbe); this.e.ansage.replaceChildren(); this.e.hud.classList.toggle('koop', G.spieler.length > 1 && !G.frei); this.e.hud.classList.toggle('online', G.frei); this.e.stein.hidden = !G.stein; this.gruppe.starte(G);
     this.ausbau(G);
   }
   versteckt(v) { this.e.hud.classList.toggle('weg', v); } // unsichtbar statt entfernt: laufende Animationen beginnen nicht von vorn
@@ -68,9 +72,15 @@ export class Anzeige {
     [...e.rollen.children].forEach((q, i) => this.setze('rolle' + i, i < p.rollen ? 1 : i === p.rollen ? Math.round((p.rollLaden / rollLadezeit) * 20) / 20 : 0, (v) => q.style.setProperty('--v', v)));
     const q = p.qCd > 0 ? 1 - p.qCd / (p.qMax || 1) : 1; this.setze('qv', Math.round(q * 60) / 60, (v) => { e.q.style.setProperty('--v', v); e.q.classList.toggle('bereit', v >= 1); }); this.text('qZahl', p.qCd > 0 ? Math.ceil(p.qCd) : '');
     const r = p.rAktiv > 0 ? p.rAktiv / p.rMax : p.ult / 100; this.setze('rv', Math.round(r * 60) / 60, (v) => { e.r.style.setProperty('--v', v); }); this.setze('rb', p.ult >= 100, (v) => e.r.classList.toggle('bereit', v));
-    this.auftrag(G.auftrag);
-    this.pfeil(G, buehne);
-    if ((this.kTakt -= dt) <= 0) { this.kTakt = 0.1; this.plan(G); }
+    this.auftrag(G.auftrag); this.kraft(G);
+    const wohin = ziele(G); this.weg.zeige(G, wohin, buehne);
+    if ((this.kTakt -= dt) <= 0) { this.kTakt = 0.05; this.plan(G, wohin); }
+  }
+
+  /** Sternenkraft mit Restzeit; am gemeinsamen Bildschirm die der ersten Figur, die eine hat. */
+  kraft(G) {
+    const k = (G.frei ? G.ich : G.spieler.find((s) => s.kraft))?.kraft; this.setze('kraftArt', k?.art ?? 0, (art) => { this.e.kraft.hidden = !art; if (!art) return; const K = KRAEFTE[art]; this.e.kName.textContent = K.name; this.e.kText.textContent = K.text; this.e.kraft.style.setProperty('--weg', K.farbe); });
+    if (k) { const anteil = k.t / KRAEFTE[k.art].dauer; this.balken('kVoll', anteil); this.setze('kKnapp', anteil < 0.25, (v) => this.e.kraft.classList.toggle('knapp', v)); }
   }
 
   /** Laufender Auftrag: Beim Sonnenkeim zeigt der Balken sein Leben, sonst den Fortschritt. */
@@ -80,29 +90,22 @@ export class Anzeige {
     this.setze('aNot', A.rest < 8 && !A.keim, (v) => this.e.auftrag.classList.toggle('knapp', v)); this.setze('aKeim', !!A.keim, (v) => this.e.auftrag.classList.toggle('keim', v)); this.balken('aVoll', A.keim ? A.hp / A.maxHp : A.stand);
   }
 
-  /** Wohin der Pfeil am Bildrand zeigt: [Ziel, Beschriftung]. */
-  ziel(G) {
-    const freund = G.frei && G.spieler.find((s) => s !== G.ich && s.p.unten); if (freund) return [freund.p, freund.name];
-    return G.portal ? [G.portal, 'Tor'] : G.frei && G.boss ? [G.boss, G.boss.name] : G.auftrag ? [G.auftrag, AUFTRAEGE[G.auftrag.art].ziel] : G.altar ? [G.altar, 'Altar'] : G.stein && !G.siegIn ? [G.stein, 'Kristall'] : [null, ''];
-  }
-  pfeil(G, b) {
-    const [z, name] = this.ziel(G), m = blick(G), dx = z ? z.x - m.x : 0, dy = z ? z.y - m.y : 0, d = Math.hypot(dx, dy); this.setze('pfeilDa', !!z && d > 9, (v) => { this.e.pfeil.hidden = !v; });
-    if (!z || d <= 9) return;
-    const a = Math.atan2(dy * 0.8, dx), k = Math.min((b.w / 2 - 90) / Math.abs(Math.cos(a) || 1e-6), (b.h / 2 - 170) / Math.abs(Math.sin(a) || 1e-6));
-    this.e.pfeil.style.transform = `translate(${b.w / 2 + Math.cos(a) * k}px, ${b.h / 2 + Math.sin(a) * k}px)`; this.e.pfeilI.style.transform = `rotate(${a}rad)`; this.text('pfeilT', `${name} ${Math.round(d)} m`);
-  }
-
-  plan(G) {
+  /** Karte; Ziele pulsieren und bleiben am Rand sichtbar, auch wenn sie weiter weg liegen. */
+  plan(G, wohin) {
     const k = this.k, N = 170, s = N / 2 / 44, p = blick(G), X = (x) => N / 2 + (x - p.x) * s, Y = (y) => N / 2 + (y - p.y) * s;
     k.clearRect(0, 0, N, N); k.save(); k.beginPath(); k.arc(N / 2, N / 2, N / 2 - 1, 0, TAU); k.clip(); k.fillStyle = 'rgba(10,6,24,.72)'; k.fillRect(0, 0, N, N);
     k.fillStyle = 'rgba(120,130,200,.16)'; k.beginPath(); k.arc(X(0), Y(0), RADIUS * s, 0, TAU); k.fill();
     k.strokeStyle = G.welt.fluss.farbe[1]; k.globalAlpha = 0.55; k.lineWidth = 7 * s; k.beginPath(); for (let x = -RADIUS; x <= RADIUS; x += 4) k.lineTo(X(x), Y(flussMitte(G.T, x))); k.stroke(); k.globalAlpha = 1;
     k.fillStyle = '#d8b07a'; for (const b of G.T.bruecken) k.fillRect(X(b.x) - 2.5 * s, Y(b.y) - 6 * s, 5 * s, 12 * s);
     k.fillStyle = 'rgba(200,190,235,.5)'; for (const t of G.T.teile) if (t.platz > 2) k.fillRect(X(t.x) - 2.5, Y(t.y) - 2.5, 5, 5);
-    k.fillStyle = '#ff6a78'; for (const e of G.gegner) { const g = e.boss ? 9 : e.elite ? 6 : 2.4; k.fillRect(X(e.x) - g / 2, Y(e.y) - g / 2, g, g); }
-    for (const [x, y] of G.punkte || []) k.fillRect(X(x) - 1.2, Y(y) - 1.2, 2.4, 2.4); // online: ferne Gegner kennt der Gast nur als Punkte
+    for (const e of G.gegner) { const g = e.boss ? 9 : e.elite ? 7 : 2.4; k.fillStyle = ALPHAS[e.alpha]?.farbe ?? '#ff6a78'; k.fillRect(X(e.x) - g / 2, Y(e.y) - g / 2, g, g); }
+    k.fillStyle = '#ff6a78'; for (const [x, y] of G.punkte || []) k.fillRect(X(x) - 1.2, Y(y) - 1.2, 2.4, 2.4); // online: ferne Gegner kennt der Gast nur als Punkte
     k.fillStyle = '#ffc23a'; for (const b of G.beute) if (b.art === 'truhe') k.fillRect(X(b.x) - 3, Y(b.y) - 3, 6, 6);
-    for (const z of [G.auftrag, G.auftrag?.zx || G.auftrag?.zy ? { x: G.auftrag.zx, y: G.auftrag.zy } : null, G.altar, G.portal, G.stein]) if (z) { k.beginPath(); k.arc(X(z.x), Y(z.y), 5, 0, TAU); k.fill(); }
+    for (const z of wohin) {
+      const dx = (z.x - p.x) * s, dy = (z.y - p.y) * s, rand = Math.min(1, (N / 2 - 11) / (Math.hypot(dx, dy) || 1)), x = N / 2 + dx * rand, y = N / 2 + dy * rand, puls = (performance.now() / (z.eilig ? 500 : 1100)) % 1;
+      k.strokeStyle = z.farbe; k.lineWidth = 2.5; k.globalAlpha = 1 - puls; k.beginPath(); k.arc(x, y, 6 + puls * 13, 0, TAU); k.stroke(); k.globalAlpha = 1;
+      k.fillStyle = '#140a24'; k.beginPath(); k.arc(x, y, 8, 0, TAU); k.fill(); k.fillStyle = z.farbe; k.beginPath(); k.arc(x, y, 6, 0, TAU); k.fill();
+    }
     for (const { p: q, nr, weg } of G.spieler) { if (weg) continue; const dx = (q.x - p.x) * s, dy = (q.y - p.y) * s, rand = Math.min(1, (N / 2 - 9) / (Math.hypot(dx, dy) || 1)); k.save(); k.fillStyle = G.spieler.length > 1 ? SPIELERFARBEN[nr] : '#fff'; k.globalAlpha = q.unten ? 0.5 : 1; k.translate(N / 2 + dx * rand, N / 2 + dy * rand); k.rotate(q.face); k.beginPath(); k.moveTo(7, 0); k.lineTo(-4, 4.5); k.lineTo(-4, -4.5); k.fill(); k.restore(); }
     k.restore();
   }

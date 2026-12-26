@@ -7,6 +7,8 @@
 import { GEGNER, BOSSE } from '../daten/gegner.js';
 import { AUFTRAEGE } from '../daten/auftraege.js';
 import { HELDEN } from '../daten/helden.js';
+import { ALPHAS } from '../daten/alphas.js';
+import { KRAEFTE } from '../daten/kraefte.js';
 import { Schreiber, Leser } from './puffer.js';
 
 export const TAKT = 0.05, SICHT = 30, PAKET = 1100;
@@ -16,7 +18,7 @@ const ALLES = 0xffffffff;
 const TYPEN = [...Object.keys(GEGNER), ...Object.keys(BOSSE)], AUFTRAG_IDS = Object.keys(AUFTRAEGE), HELD_IDS = HELDEN.map((h) => h.id);
 const CLIPS = ['move', 'attack', 'cast', 'slam', 'roar', 'death'], MODELLE = ['splitter', 'kugel', 'sichel', 'feder', 'wurfhammer', 'zahnrad'];
 const ZONEN = ['gift', 'feuer', 'sturm', 'lava', 'magnet', 'bluete', 'pilz', 'turm'], FORMEN = ['kreis', 'linie', 'kegel'], ERGEBNISSE = [null, 'gefallen', 'welt', 'sieg'];
-const SPRUENGE = ['wurf', 'wirbel'], BEUTE = ['xp', 'herz', 'magnet', 'muenze', 'truhe'], ANSAGEN = ['gefahr', 'altar', 'welle'];
+const SPRUENGE = ['wurf', 'wirbel'], BEUTE = ['xp', 'herz', 'magnet', 'muenze', 'truhe', 'stern'], ANSAGEN = ['gefahr', 'altar', 'welle'];
 const flaggen = (...f) => f.reduce((s, w, i) => s | (w ? 1 << i : 0), 0), hat = (b, i) => (b & (1 << i)) !== 0;
 const nummer = (liste, w) => { const i = liste.indexOf(w); if (i < 0) throw new Error(`Abbild: „${w}“ fehlt in der Liste`); return i; };
 /** Werte von 0 bis max in einem oder zwei Bytes. */
@@ -26,10 +28,11 @@ const teil = (w, max) => (w / max) * 255, ganz = (b, max) => (b / 255) * max;
 /** Je Liste: schreibe(s, e) und lies(l) für einen Eintrag. Die Kennung schreibt der Rahmen. */
 const LISTEN = {
   gegner: {
-    schreibe(s, e) { s.u8(nummer(TYPEN, e.typ)).u8(flaggen(e.elite, e.frost > 0, e.brennt > 0, e.gift)).ort(e.x).ort(e.y).u8(teil(((e.face % 6.2832) + 6.2832) % 6.2832, 6.2832)).u8(nummer(CLIPS, e.clip) | Math.round(Math.min(1, e.blitz) * 15) << 3 | (e.langsam > 0 ? 128 : 0)).u8(e.s * 100); },
+    schreibe(s, e) { s.u8(nummer(TYPEN, e.typ)).u8(flaggen(e.elite, e.frost > 0, e.brennt > 0, e.gift, 0, 0, 0, e.schirm > 0) | (e.alpha || 0) << 4).ort(e.x).ort(e.y).u8(teil(((e.face % 6.2832) + 6.2832) % 6.2832, 6.2832)).u8(nummer(CLIPS, e.clip) | Math.round(Math.min(1, e.blitz) * 15) << 3 | (e.langsam > 0 ? 128 : 0)).u8(e.s * 100); },
     lies(l) {
       const typ = l.aus(TYPEN), k = l.u8();
-      const o = { typ, elite: hat(k, 0), frost: hat(k, 1) ? 1 : 0, brennt: hat(k, 2) ? 1 : 0, gift: hat(k, 3), x: l.ort(), y: l.ort(), face: ganz(l.u8(), 6.2832) }, c = l.u8();
+      const o = { typ, elite: hat(k, 0), frost: hat(k, 1) ? 1 : 0, brennt: hat(k, 2) ? 1 : 0, gift: hat(k, 3), alpha: (k >> 4) & 7, schirm: hat(k, 7) ? 1 : 0, x: l.ort(), y: l.ort(), face: ganz(l.u8(), 6.2832) }, c = l.u8();
+      if (o.alpha >= ALPHAS.length) throw new RangeError('Alphawesen');
       o.clip = CLIPS[c & 7]; if (!o.clip) throw new RangeError('Bewegung');
       o.blitz = ((c >> 3) & 15) / 15; o.langsam = c & 128 ? 1 : 0; o.s = l.u8() / 100;
       return o;
@@ -87,10 +90,10 @@ export function nummeriere(G, zaehler) { for (const name of [...LISTENNAMEN, 'be
 // ------------------------------------------------------------------ Welt und Figuren
 const zeitKurz = (s, w) => s.u16(Math.max(0, w) * 1000), liesKurz = (l) => l.u16() / 1000;
 
-function schreibeFigur(s, { p, klingen, lichter, strahlen, bluete, weg, gerettet, relikte, schildIn }) {
+function schreibeFigur(s, { p, klingen, lichter, strahlen, bluete, weg, gerettet, relikte, schildIn, kraft }) {
   const an = p.angriff, sp = p.sprung;
   s.u8(flaggen(p.unten, weg, p.imFluss, an, sp, p.roll > 0, p.rAktiv > 0, bluete)).ort(p.x).ort(p.y).i16(p.mx * 1000).i16(p.my * 1000).winkel(p.face).f32(p.hp).u16(p.stufe).u8(p.ult * 2.5).u8(p.rettung * 255).u8(Math.min(5, p.schutz) * 50);
-  zeitKurz(s, p.qCd); zeitKurz(s, p.qMax || 0); zeitKurz(s, p.qFrei); s.u8(p.rollen); zeitKurz(s, p.rollLaden); s.u16(gerettet).u8(flaggen(relikte.lichtschild && schildIn <= 0));
+  zeitKurz(s, p.qCd); zeitKurz(s, p.qMax || 0); zeitKurz(s, p.qFrei); s.u8(p.rollen); zeitKurz(s, p.rollLaden); s.u16(gerettet).u8(flaggen(relikte.lichtschild && schildIn <= 0)).u8(kraft ? kraft.art : 0); if (kraft) zeitKurz(s, kraft.t);
   if (an) { s.winkel(an.a).u8(an.n); zeitKurz(s, an.t); zeitKurz(s, an.dauer); }
   if (sp) { s.u8(nummer(SPRUENGE, sp.art)).u8((sp.hoch || 0) * 50); zeitKurz(s, sp.t); zeitKurz(s, sp.dauer); }
   if (p.roll > 0) { zeitKurz(s, p.roll); s.winkel(p.rollA); }
@@ -103,6 +106,7 @@ function schreibeFigur(s, { p, klingen, lichter, strahlen, bluete, weg, gerettet
 function liesFigur(l) {
   const f = l.u8(), o = { unten: hat(f, 0), weg: hat(f, 1), imFluss: hat(f, 2), x: l.ort(), y: l.ort(), mx: l.i16() / 1000, my: l.i16() / 1000, face: l.winkel(), hp: l.f32(0, 1e7), stufe: l.u16(), ult: l.u8() / 2.5, rettung: l.u8() / 255, schutz: l.u8() / 50 };
   Object.assign(o, { qCd: liesKurz(l), qMax: liesKurz(l), qFrei: liesKurz(l), rollen: l.u8(), rollLaden: liesKurz(l), gerettet: l.u16(), schildIn: hat(l.u8(), 0) ? 0 : 1 });
+  const kraft = l.u8(); if (kraft >= KRAEFTE.length) throw new RangeError('Kraft'); o.kraft = kraft ? { art: kraft, t: liesKurz(l) } : null;
   o.angriff = hat(f, 3) ? { a: l.winkel(), n: l.u8() % 3, t: liesKurz(l), dauer: liesKurz(l) + 0.001 } : null;
   o.sprung = hat(f, 4) ? { art: l.aus(SPRUENGE), hoch: l.u8() / 50, t: liesKurz(l), dauer: liesKurz(l) + 0.001 } : null;
   if (hat(f, 5)) { o.roll = liesKurz(l); o.rollA = l.winkel(); } else o.roll = 0;
@@ -166,13 +170,13 @@ const EREIGNISSE = {
   hieb: { ...O, a: 'winkel', r: 'laenge', richtung: 'richtung', breit: 'laenge', farbe: 'farbe' }, beben: { ...O, r: 'laenge', farbe: 'farbe', gross: 'ja' }, platzer: { ...O, r: 'laenge', farbe: 'farbe' }, muendung: { ...O, farbe: 'farbe' },
   blitz: { ...L, farbe: 'farbe', dick: 'ja' }, einschlag: { ...O, farbe: 'farbe' }, schnitt: { ...L, farbe: 'farbe' }, spur: { ...O, farbe: 'farbe' }, strahl: { ...O, a: 'winkel', len: 'laenge', breite: 'laenge', farbe: 'farbe' }, frost: { ...O, r: 'laenge' },
   dorn: { ...O, s: 'laenge' }, wurzeln: { ...O, r: 'laenge' }, meteor: { ...O, r: 'laenge', dauer: 'laenge', feind: 'ja' }, rolle: { ...O, a: 'winkel' }, knapp: O, autsch: { ...O, d: 'zahl' }, heilung: { ...O, d: 'zahl' }, gerettet: O, stufe: { ...O, stufe: 'ganz' },
-  wirkt: { ...O, art: 'taste', held: 'held' }, boss: { ...O, name: 'text', titel: 'text' }, wut: { ...O, farbe: 'farbe' }, bossTot: { ...O, farbe: 'farbe', name: 'text', tor: 'ja' }, altar: O, truhe: O, sog: O, gefallen: O,
+  wirkt: { ...O, art: 'taste', held: 'held' }, boss: { ...O, name: 'text', titel: 'text' }, wut: { ...O, farbe: 'farbe' }, bossTot: { ...O, farbe: 'farbe', name: 'text', tor: 'ja' }, altar: O, truhe: O, sog: O, gefallen: O, stern: { ...O, dauer: 'laenge', farbe: 'farbe' }, kraft: { ...O, art: 'ganz', farbe: 'farbe' }, erfuellt: {},
   ansage: { text: 'text', art: 'ansage' }, rausch: { n: 'ganz' }, xp: { wert: 'zahl' }, muenze: {}, ultEnde: {}, gift: {}, schnauben: O, spuckt: O, ring: O, zuender: O,
 };
 const NAMEN = Object.keys(EREIGNISSE);
 /** Kommt sicher an, auch wenn die Leitung Pakete verliert. */
-const WICHTIG = new Set(['boss', 'wut', 'bossTot', 'ansage', 'rausch', 'stufe', 'gefallen', 'gerettet', 'altar', 'truhe', 'autsch', 'heilung', 'wirkt', 'meteor']);
-const PERSOENLICH = new Set(['xp', 'muenze', 'ultEnde', 'knapp', 'gift']), UEBERALL = new Set(['boss', 'bossTot', 'wut', 'altar', 'gefallen', 'ansage', 'rausch']);
+const WICHTIG = new Set(['boss', 'wut', 'bossTot', 'ansage', 'rausch', 'stufe', 'gefallen', 'gerettet', 'altar', 'truhe', 'autsch', 'heilung', 'wirkt', 'meteor', 'stern', 'kraft', 'erfuellt']);
+const PERSOENLICH = new Set(['xp', 'muenze', 'ultEnde', 'knapp', 'gift']), UEBERALL = new Set(['boss', 'bossTot', 'wut', 'altar', 'gefallen', 'ansage', 'rausch', 'stern', 'erfuellt']);
 const HOER = 26, TREFFER_JE_TAKT = 45;
 
 /** Bekommt Spieler s dieses Ereignis zu sehen und zu hören? Gilt auch für den Bildschirm des Gastgebers. */
@@ -231,7 +235,9 @@ function liesBeute(l) {
   const liste = [];
   while (l.rest) {
     const was = l.u8(), nid = l.u32(); if (was > 2) throw new RangeError('Beute');
-    liste.push(was ? { was, nid } : { was, nid, b: { nid, art: l.aus(BEUTE), wert: l.u8(), x: l.ort(), y: l.ort(), vx: l.i16() / 1000, vy: l.i16() / 1000, t: 0 } });
+    const b = !was && { nid, art: l.aus(BEUTE), wert: l.u8(), x: l.ort(), y: l.ort(), vx: l.i16() / 1000, vy: l.i16() / 1000, t: 0 };
+    if (b && b.art === 'stern' && !KRAEFTE[b.wert]) throw new RangeError('Kraft');
+    liste.push(was ? { was, nid } : { was, nid, b });
   }
   return liste;
 }

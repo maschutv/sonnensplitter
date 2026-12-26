@@ -95,10 +95,16 @@ export class Buehne {
     this.r.info.reset(); this.komponist.render(dt);
   }
 
+  /** Ort in der Szene auf den Bildschirm (Pixel); null, wenn er hinter der Kamera liegt. */
+  aufBild(x, y, z) {
+    p3.set(x, y, z).applyMatrix4(this.kamera.matrixWorldInverse); if (p3.z > -0.1) return null;
+    p3.applyMatrix4(this.kamera.projectionMatrix); return { x: (p3.x * 0.5 + 0.5) * this.w, y: (0.5 - p3.y * 0.5) * this.h };
+  }
+
   /** Bildschirmpunkt (Pixel) auf die Bodenebene. */
   aufBoden(px, py, aus) {
     strahl.setFromCamera(p2.set((px / this.w) * 2 - 1, 1 - (py / this.h) * 2), this.kamera);
     return strahl.ray.intersectPlane(ebene, aus);
   }
 }
-const strahl = new THREE.Raycaster(), p2 = new THREE.Vector2(), ebene = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const strahl = new THREE.Raycaster(), p2 = new THREE.Vector2(), p3 = new THREE.Vector3(), ebene = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);

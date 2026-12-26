@@ -19,7 +19,7 @@ export function verbindeSpieler(G) {
 /** wer: { name, gekauft } überschreibt online den Namen und die Käufe im Sonnenschrein. */
 export function neuerSpieler(G, heldId, nr, wer = {}) {
   const held = HELDEN.find((h) => h.id === heldId);
-  const s = { nr, held, name: wer.name || held.name.split(' ')[0], gekauft: wer.gekauft || [G.gekauft].flat()[nr] || [G.gekauft].flat()[0], weg: false, faehigkeiten: { held: 1, q: 1, r: 1 }, wege: { q: null, r: null }, passive: {}, evo: {}, relikte: {}, reliktOffen: 0, schildIn: 0, donnerIn: 2, sternIn: 0, blut: 0, sonneWeg: false, cds: {}, zusatz: 0, klingenWinkel: 0, klingen: [], strahlen: [], lichter: [], spur: [], bluete: null, chorKills: 0, stufenOffen: 0, segenOffen: 0, startkarten: 0, schaden: 0, gerettet: 0 };
+  const s = { nr, held, name: wer.name || held.name.split(' ')[0], gekauft: wer.gekauft || [G.gekauft].flat()[nr] || [G.gekauft].flat()[0], weg: false, waehlt: false, faehigkeiten: { held: 1, q: 1, r: 1 }, wege: { q: null, r: null }, passive: {}, evo: {}, relikte: {}, reliktOffen: 0, schildIn: 0, donnerIn: 2, sternIn: 0, blut: 0, sonneWeg: false, kraft: null, cds: {}, zusatz: 0, klingenWinkel: 0, klingen: [], strahlen: [], lichter: [], spur: [], bluete: null, chorKills: 0, stufenOffen: 0, segenOffen: 0, startkarten: 0, schaden: 0, gerettet: 0 };
   s.stats = werteFuer(G, s); s.neuMischen = s.stats.reroll;
   s.p = neuerHeld(s.stats); s.p.von = s;
   return s;
@@ -37,18 +37,20 @@ export function als(G, s, fn) {
  */
 export function anker(G) {
   if (!G.frei) return G.mitte;
-  const l = lebende(G), { p } = l.length ? l[(Math.random() * l.length) | 0] : G.spieler[0];
+  const l = kaempfende(G), { p } = l.length ? l[(Math.random() * l.length) | 0] : G.spieler[0];
   return { x: p.x, y: p.y, weit: 0 };
 }
 /** Worauf Kamera, Karte und Pfeile dieses Bildschirms schauen. */
 export const blick = (G) => (G.frei ? { x: G.ich.p.x, y: G.ich.p.y, wx: 0, wy: 0, weit: 0 } : G.mitte);
 
 export const lebende = (G) => G.spieler.filter((s) => s.p.hp > 0);
+/** Alle, die gerade mitspielen. Wer online Karten wählt (s.waehlt), steht geschützt daneben und zählt nur, wenn sonst niemand da ist. */
+export const kaempfende = (G) => { const l = lebende(G), k = l.filter((s) => !s.waehlt); return k.length ? k : l; };
 
-/** Nächste lebende Figur; lebt keine mehr, die erste. */
+/** Nächste Figur, die gerade mitspielt; lebt keine mehr, die erste. */
 export function naechsteFigur(G, x, y) {
   let best = null, bd = Infinity;
-  for (const { p } of G.spieler) { if (p.hp <= 0) continue; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = p; } }
+  for (const { p } of kaempfende(G)) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = p; } }
   return best || G.spieler[0].p;
 }
 

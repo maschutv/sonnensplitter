@@ -65,25 +65,31 @@ export class Online {
 
   // ---------------------------------------------------------------- Was die Runde meldet
   tu() {
-    const { spiel } = this, { schirme, anzeige } = spiel; let offen = false;
-    const zeigeWahl = (s) => { if (offen) return; offen = true; spiel.modus('halt'); schirme.wahl.oeffne([s]); schirme.oeffne('wahl'); };
+    const { spiel } = this, { schirme, anzeige } = spiel; let hand = false, steht = false, pause = null, anfang = false, da = '';
+    /** Was dieser Bildschirm jetzt zeigt: die eigenen Karten zuerst, dann eine Pause, sonst das Spiel. */
+    const stelle = () => {
+      const soll = hand || (steht && pause === null) ? 'wahl' : pause !== null ? 'pause' : 'spiel'; if (soll === da) return; da = soll;
+      const { G } = this.runde; if (soll === 'spiel') { if (anfang) anzeige.erinnere(); anfang = false; schirme.oeffne(null); spiel.modus('spiel'); return; }
+      spiel.modus('halt'); if (soll === 'pause') return schirme.pause(G, { wer: pause === G.ich.nr ? '' : G.spieler[pause].name, darf: this.gastgeber || pause === G.ich.nr, gastgeber: this.gastgeber });
+      schirme.wahl.oeffne([G.ich]); if (!hand) schirme.wahl.fertig(G.ich); schirme.oeffne('wahl');
+    };
+    const neu = () => { hand = steht = anfang = false; pause = null; da = ''; };
     return {
       raum: (grund) => {
         if (this.gastgeber && !this.runde.einladung) { clearTimeout(this.uhr); this.ansicht.einladung(null); this.ansicht.meldung(grund ? GRUND[grund] : ''); }
         this.zeigeRaum(); if (spiel.imSpiel) spiel.heim('raum'); else if (schirme.jetzt === 'online') schirme.oeffne('raum');
       },
-      beginne: (G) => spiel.betrete(G), abschnitt: () => spiel.abschnitt(this.runde.G), los: () => { schirme.oeffne(null); spiel.modus('spiel'); },
-      wahl: (s, hand) => {
-        zeigeWahl(s); const r = this.runde, gast = !this.gastgeber;
+      beginne: (G) => spiel.betrete(G), abschnitt: () => spiel.abschnitt(this.runde.G), los: () => { neu(); stelle(); },
+      wahl: (s, karten) => {
+        hand = true; anfang ||= karten.art === 'start'; stelle(); const r = this.runde, gast = !this.gastgeber;
         const klang = () => spiel.klang.menue('wahl');
-        schirme.wahl.zeige(s, hand, gast ? { nimm: (i) => { klang(); r.karte(hand, i); }, mische: () => r.mische(hand), auslosen: () => { klang(); r.auslosen(hand); } } : { nimm: (i) => { klang(); r.austeilung?.nimm(s, i, hand.id); }, mische: () => r.austeilung?.mische(s, hand.id), auslosen: () => { klang(); r.austeilung?.auslosen(s, hand.id); } });
+        schirme.wahl.zeige(s, karten, gast ? { nimm: (i) => { klang(); r.karte(karten, i); }, mische: () => r.mische(karten), auslosen: () => { klang(); r.auslosen(karten); } } : { nimm: (i) => { klang(); r.austeilung?.nimm(s, i, karten.id); }, mische: () => r.austeilung?.mische(s, karten.id), auslosen: () => { klang(); r.austeilung?.auslosen(s, karten.id); } });
       },
-      wahlFertig: () => { const s = this.runde.G.ich; zeigeWahl(s); schirme.wahl.fertig(s); },
-      wartet: (nrn) => { const { G } = this.runde; zeigeWahl(G.ich); schirme.wahl.wartet(nrn.filter((n) => n !== G.ich.nr).map((n) => G.spieler[n].name)); },
-      weiter: (start) => { offen = false; if (start) anzeige.erinnere(); schirme.oeffne(null); spiel.modus('spiel'); },
-      pause: (nr) => { const { G } = this.runde; if (nr === null) { schirme.oeffne(null); spiel.modus('spiel'); return; } spiel.modus('halt'); schirme.pause(G, { wer: nr === G.ich.nr ? '' : G.spieler[nr].name, darf: this.gastgeber || nr === G.ich.nr, gastgeber: this.gastgeber }); },
+      wahlFertig: () => { hand = false; if (steht) schirme.wahl.fertig(this.runde.G.ich); stelle(); },
+      wartet: (nrn, still) => { const { G } = this.runde; steht = still; stelle(); if (da === 'wahl') schirme.wahl.wartet(nrn.filter((n) => n !== G.ich.nr).map((n) => G.spieler[n].name)); },
+      pause: (nr) => { pause = nr; stelle(); },
       ausbau: () => anzeige.ausbau(this.runde.G), verlassen: (name) => { if (this.laeuft) anzeige.rufe(`${name} ist gegangen`, 'gefahr'); else this.ansicht.meldung(`${name} ist gegangen.`); },
-      ende: (sieg, abgebrochen) => { offen = false; spiel.abschluss(sieg, abgebrochen); },
+      ende: (sieg, abgebrochen) => { neu(); spiel.abschluss(sieg, abgebrochen); },
       getrennt: (grund) => { const lief = spiel.imSpiel; this.beende(); this.ansicht.online({ meldung: GRUND[grund] ?? GRUND.verloren }); if (lief) spiel.heim('online'); else schirme.oeffne('online'); },
     };
   }

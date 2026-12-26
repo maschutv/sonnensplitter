@@ -83,8 +83,8 @@ export class Partikel {
 }
 
 // ------------------------------------------------------------------ Zeichen auf dem Boden
-// Formen: 0 Warnkreis, 1 Warnlinie, 2 Warnkegel, 3 Druckwelle, 4 Brandfleck, 5 Hiebbogen, 6 Gift, 7 Feuer, 8 Sog, 9 Runenkreis, 10 Schatten, 11 Strahl, 12 Portal
-export const ZEICHEN = { kreis: 0, linie: 1, kegel: 2, welle: 3, fleck: 4, hieb: 5, gift: 6, feuer: 7, sog: 8, rune: 9, schatten: 10, strahl: 11, portal: 12 };
+// Formen: 0 Warnkreis, 1 Warnlinie, 2 Warnkegel, 3 Druckwelle, 4 Brandfleck, 5 Hiebbogen, 6 Gift, 7 Feuer, 8 Sog, 9 Runenkreis, 10 Schatten, 11 Strahl, 12 Portal, 13 Pfeil (zeigt nach vorn)
+export const ZEICHEN = { kreis: 0, linie: 1, kegel: 2, welle: 3, fleck: 4, hieb: 5, gift: 6, feuer: 7, sog: 8, rune: 9, schatten: 10, strahl: 11, portal: 12, pfeil: 13 };
 
 export class Bodenzeichen {
   constructor(szene, max) {
@@ -118,6 +118,7 @@ export class Bodenzeichen {
           else if (art == 10) { a = smoothstep(1., .1, d) * .5 * k; f = vec3(0.); }
           else if (art == 11) { float y = abs(p.y), x = p.x * .5 + .5, v = 1. - k; licht = (smoothstep(.55 * v + .02, 0., y) * 1.5 + smoothstep(v, 0., y) * .3) * v * smoothstep(1., .8, x) * smoothstep(0., .04, x); a = licht * .2; f = mix(f, vec3(1.), smoothstep(.3 * v, 0., y) * .7); }
           else if (art == 12) { if (d > 1.) discard; float z = fbm(vec2(w * 1.6 + d * 5. - uZeit * 1.4, d * 4. + uZeit)); licht = smoothstep(.35, .8, z) * smoothstep(1., .4, d) * 1.5 + smoothstep(.07, 0., abs(d - .92)) * 1.6 + smoothstep(.4, 0., d) * 1.2; a = smoothstep(1., .85, d) * .8; licht *= k; a *= k; f = mix(f, vec3(1., .95, .8), smoothstep(.5, 0., d)); }
+          else if (art == 13) { float y = abs(p.y), v = abs(p.x + y * .85 - .4), kern = smoothstep(.24, .18, v) * smoothstep(.86, .8, y); a = smoothstep(.4, .32, v) * smoothstep(1., .94, y) * .85; licht = kern * 1.15; f *= kern; }
           float o = art == 5 ? 1. : vF.a; gl_FragColor = vec4(f * (a * .55 + licht) * o, a * o); }`.replace('+ vMass.z0', ''),
     }));
     this.netz.frustumCulled = false; this.netz.renderOrder = 2; szene.add(this.netz);

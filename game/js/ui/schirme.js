@@ -9,9 +9,10 @@ import { setzeSymbol, neu, punkte, mitFokus } from './symbole.js';
 import { Kartenwahl } from './kartenwahl.js';
 import { Baumansicht } from './baum.js';
 import { Modiwahl, Team, modusName } from './spielwahl.js';
+import { zeigeErfolge } from './erfolge.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
-const QUELLE = { q: (h) => h.q.name, r: (h) => h.r.name, held: (h) => h.angriff.name, gift: () => 'Gift', brand: () => 'Brand', sonst: () => 'Sonstiges', relikt: () => 'Relikte', hagel: () => 'Sternhagel' };
+const QUELLE = { q: (h) => h.q.name, r: (h) => h.r.name, held: (h) => h.angriff.name, gift: () => 'Gift', brand: () => 'Brand', sonst: () => 'Sonstiges', relikt: () => 'Relikte', hagel: () => 'Sternhagel', stern: () => 'Sternschnuppen' };
 const quellenName = (id, h) => QUELLE[id]?.(h) ?? FAEHIGKEITEN[id]?.name ?? id;
 
 export class Schirme {
@@ -31,7 +32,7 @@ export class Schirme {
   oeffne(id) {
     if (['titel', 'helden', 'pause', 'raum'].includes(this.jetzt)) this.vorher = this.jetzt;
     this.jetzt = id; for (const s of $$('.schirm')) s.classList.toggle('offen', s.id === id);
-    if (id === 'titel') this.titel(); if (id === 'modi') this.spielarten(); if (id === 'helden') this.helden(); if (id === 'werkstatt') { this.schrein = HELDEN.find((h) => h.id === this.stand.held); this.werkstatt(); } if (id === 'baum') this.baum.zeige(this.vorher === 'pause' ? this.lauf : null, this.team.plaetze[this.team.aktiv].held); if (id) this.tu.klang('klick');
+    if (id === 'titel') this.titel(); if (id === 'modi') this.spielarten(); if (id === 'erfolge') zeigeErfolge(this.stand); if (id === 'helden') this.helden(); if (id === 'werkstatt') { this.schrein = HELDEN.find((h) => h.id === this.stand.held); this.werkstatt(); } if (id === 'baum') this.baum.zeige(this.vorher === 'pause' ? this.lauf : null, this.team.plaetze[this.team.aktiv].held); if (id) this.tu.klang('klick');
     this.tu.schirm(id);
   }
 

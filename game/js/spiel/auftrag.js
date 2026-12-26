@@ -5,24 +5,13 @@
 
 import { rnd, TAU, clamp } from '../core/util.js';
 import { AUFTRAEGE } from '../daten/auftraege.js';
-import { flussMitte, RADIUS } from './gelaende.js';
-import { emit, freierPlatz, wucht } from './kampf.js';
+import { RADIUS } from './gelaende.js';
+import { emit, freierPlatz, stelle, wucht } from './kampf.js';
 import { anker, lebende } from './spieler.js';
 import { neuerGegner, schwarmArt, MAX_GEGNER } from './schwarm.js';
 
 const nah = (G, x, y, d) => lebende(G).some(({ p }) => Math.hypot(p.x - x, p.y - y) < d);
 const eigene = (G) => G.gegner.filter((e) => e.auftrag && !e.dead);
-
-/** Freie Stelle `weit` Meter vom Punkt m entfernt, auf derselben Seite des Flusses. */
-function stelle(G, m, weit, r = 1) {
-  const ufer = m.y < flussMitte(G.T, m.x) ? -1 : 1; let best = null, bd = Infinity;
-  for (let i = 0; i < 24; i++) {
-    const a = rnd(0, TAU), p = freierPlatz(G, m.x + Math.cos(a) * weit, m.y + Math.sin(a) * weit, r), zuWeit = Math.max(0, Math.hypot(p.x, p.y) - (RADIUS - 6));
-    const fehler = zuWeit * 5 + (Math.sign(p.y - flussMitte(G.T, p.x)) === ufer ? 0 : 20) + Math.abs(Math.hypot(p.x - m.x, p.y - m.y) - weit);
-    if (fehler < bd) { bd = fehler; best = p; if (fehler < 1) break; }
-  }
-  return best;
-}
 
 /** Je Art: beginne(G, A, m) richtet ein; schritt(G, A, dt) liefert true (geschafft), false (verfehlt) oder nichts. */
 const ARTEN = {
@@ -88,7 +77,7 @@ export function schrittAuftrag(G, dt) {
   if (ergebnis === undefined) return false;
   const { x, y } = A; beendeAuftrag(G);
   if (!ergebnis) { emit(G, 'ansage', { text: 'Auftrag verfehlt', art: 'gefahr' }); return true; }
-  emit(G, 'ansage', { text: 'Auftrag erfüllt', art: 'altar' }); emit(G, 'beben', { x, y, r: 6, farbe: '#ffd45a', gross: true }); wucht(G, 0.05, 0.4);
+  emit(G, 'erfuellt', {}); emit(G, 'ansage', { text: 'Auftrag erfüllt', art: 'altar' }); emit(G, 'beben', { x, y, r: 6, farbe: '#ffd45a', gross: true }); wucht(G, 0.05, 0.4);
   G.staub += 12; for (const s of G.spieler) if (!s.weg) s.reliktOffen++;
   return true;
 }

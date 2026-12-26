@@ -16,6 +16,7 @@ import { wellen, bewegeGegner, istBossZeit, neuerGegner, schwarmArt } from './sc
 import { nachlass } from './verhalten.js';
 import { starteAuftrag, schrittAuftrag, beendeAuftrag } from './auftrag.js';
 import { wirkeRelikte } from './relikte.js';
+import { sternschnuppen, gibKraft, wirkeKraft, ERSTER_STERN } from './sterne.js';
 import { rufeBoss, bewegeBoss } from './bosse.js';
 import { ablauf, neueHaerte } from './modi.js';
 import { als, lebende, naechsteFigur, neuerSpieler, verbindeSpieler, halteZusammen, berechneMitte, MAX_SPIELER } from './spieler.js';
@@ -46,7 +47,7 @@ function betreteAbschnitt(G, i) {
   const A = ablauf(G);
   G.abschnitt = i; G.weltIdx = A.welt(G, i); G.welt = WELTEN[G.weltIdx];
   G.T = baueGelaende(G.welt, G.seed + i * 7919);
-  Object.assign(G, { gegner: [], schuesse: [], feindschuesse: [], zonen: [], warnungen: [], beute: [], minen: [], zeitplan: [], boss: null, bossTot: false, portal: null, siegIn: 0, stageZeit: 0, spawnTakt: 0, ereignisTakt: 6, naechsterElite: 55, altar: null, altarNr: 0, auftrag: null, ereignisNr: 0, altarTakt: 24, zeitlupe: 0 });
+  Object.assign(G, { gegner: [], schuesse: [], feindschuesse: [], zonen: [], warnungen: [], beute: [], minen: [], zeitplan: [], boss: null, bossTot: false, portal: null, siegIn: 0, stageZeit: 0, spawnTakt: 0, ereignisTakt: 6, naechsterElite: 55, altar: null, altarNr: 0, auftrag: null, ereignisNr: 0, altarTakt: 24, sternTakt: ERSTER_STERN, zeitlupe: 0 });
   neueHaerte(G);
   G.spieler.forEach((s, k) => {
     raeumeAuf(s);
@@ -57,7 +58,7 @@ function betreteAbschnitt(G, i) {
   emit(G, 'welt', { kopf: A.kopf(G), name: G.welt.name, text: G.modus.regeln ? G.modus.regeln.map((id) => REGELN[id].text).join('. ') + '.' : G.welt.text });
 }
 
-const raeumeAuf = (s) => Object.assign(s, { klingen: [], strahlen: [], lichter: [], spur: [], bluete: null });
+const raeumeAuf = (s) => Object.assign(s, { klingen: [], strahlen: [], lichter: [], spur: [], bluete: null, kraft: null });
 
 /** Weiter in den nächsten Abschnitt; heilt einen Teil und holt Gefallene zurück. */
 export function naechsteWelt(G) {
@@ -93,7 +94,7 @@ function schritt(G, dt, eingaben) {
   const faellig = G.zeitplan.filter((z) => z.t <= 0);
   if (faellig.length) { G.zeitplan = G.zeitplan.filter((z) => z.t > 0); for (const z of faellig) als(G, z.von, () => z.fn(G)); }
 
-  for (const s of G.spieler) { if (s.p.hp > 0) als(G, s, () => bewegeHeld(G, dt, eingaben[s.nr] || STILL)); else raeumeAuf(s); }
+  for (const s of G.spieler) { if (s.waehlt) continue; if (s.p.hp > 0) als(G, s, () => bewegeHeld(G, dt, eingaben[s.nr] || STILL)); else raeumeAuf(s); }
   halteZusammen(G);
   if (G.spieler.length > 1) rette(G, dt);
   A.schritt?.(G, dt);
@@ -101,7 +102,7 @@ function schritt(G, dt, eingaben) {
   if (istBossZeit(G)) rufeBoss(G);
   bewegeGegner(G, dt);
   bewegeBoss(G, dt);
-  for (const s of lebende(G)) als(G, s, () => { wirkeFaehigkeiten(G, dt); wirkeRelikte(G, dt); });
+  for (const s of lebende(G)) if (!s.waehlt) als(G, s, () => { wirkeFaehigkeiten(G, dt); wirkeRelikte(G, dt); wirkeKraft(G, dt); });
   bewegeMinen(G, dt);
   bewegeSchuesse(G, dt);
   bewegeFeindschuesse(G, dt);
@@ -114,8 +115,9 @@ function schritt(G, dt, eingaben) {
   G.gegner = G.gegner.filter((e) => !e.dead && !(e.hp <= 0 && !e.boss));
   if (G.rausch.t > 0 && (G.rausch.t -= dt) <= 0) G.rausch.n = 0;
   if (A.altaere) ereignisse(G, dt);
+  sternschnuppen(G, dt);
   sammeln(G, dt);
-  if (G.portal && lebende(G).some(({ p }) => Math.hypot(p.x - G.portal.x, p.y - G.portal.y) < 1.8) && (G.portal.t += dt) > 0.4) G.ergebnis = G.abschnitt >= A.abschnitte - 1 ? 'sieg' : 'welt';
+  if (G.portal && !G.spieler.some((s) => s.waehlt) && lebende(G).some(({ p }) => Math.hypot(p.x - G.portal.x, p.y - G.portal.y) < 1.8) && (G.portal.t += dt) > 0.4) G.ergebnis = G.abschnitt >= A.abschnitte - 1 ? 'sieg' : 'welt';
   if (G.siegIn > 0 && (G.siegIn -= dt) <= 0 && !G.ergebnis) G.ergebnis = 'sieg';
 }
 
@@ -198,11 +200,12 @@ export function bewegeBeute(b, p, dt) {
   b.x += (dx / d) * v * dt; b.y += (dy / d) * v * dt;
   return d < 0.6 + v * dt;
 }
+const NAHES = new Set(['truhe', 'stern']); // kommt nicht geflogen, man muss hin
 function sammeln(G, dt) {
   if (G.sog > 0) G.sog -= dt;
   for (const b of G.beute) {
     const p = naechsteFigur(G, b.x, b.y), R = 2.7 * p.von.stats.magnet, d = Math.hypot(p.x - b.x, p.y - b.y);
-    if (!b.zieht && b.t > 0.3 && (d < R || G.sog > 0) && (b.art !== 'truhe' || d < 2.4)) b.zieht = 0.01;
+    if (!b.zieht && b.t > 0.3 && (NAHES.has(b.art) ? d < 2.4 : d < R || G.sog > 0)) b.zieht = 0.01;
     if (bewegeBeute(b, p, dt)) { b.weg = true; als(G, p.von, () => nimm(G, b)); }
   }
   G.beute = G.beute.filter((b) => !b.weg);
@@ -218,12 +221,13 @@ function nimm(G, b) {
   } else if (b.art === 'herz') heile(G, G.stats.hp * 0.3);
   else if (b.art === 'magnet') { G.sog = 1.2; emit(G, 'sog', { x: p.x, y: p.y }); }
   else if (b.art === 'muenze') { G.staub += b.wert; emit(G, 'muenze', {}); }
+  else if (b.art === 'stern') gibKraft(G, b.wert);
   else if (b.art === 'truhe') { segen(G); emit(G, 'truhe', { x: b.x, y: b.y }); }
 }
 
 /** Ein Mitspieler hat die Online-Runde verlassen: Seine Figur verschwindet, die anderen spielen weiter. */
 export function verlasse(G, s) {
-  Object.assign(s, { weg: true, reliktOffen: 0, stufenOffen: 0, segenOffen: 0, startkarten: 0 });
+  Object.assign(s, { weg: true, waehlt: false, reliktOffen: 0, stufenOffen: 0, segenOffen: 0, startkarten: 0 });
   Object.assign(s.p, { hp: 0, unten: false, rettung: 0, rAktiv: 0, sprung: null, roll: 0, angriff: null });
   raeumeAuf(s);
   if (G.spieler.every((q) => q.p.hp <= 0)) G.ergebnis ??= 'gefallen';

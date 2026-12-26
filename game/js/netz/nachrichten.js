@@ -11,7 +11,7 @@ import { WELTEN } from '../daten/welten.js';
 import { saubererText, NAME_MAX } from '../core/text.js';
 
 /** Bei jeder Änderung an Nachrichten, Abbild oder Spielwerten erhöhen: Nur gleiche Fassungen spielen zusammen. */
-export const FASSUNG = 2;
+export const FASSUNG = 3;
 export const SITZE = 4;
 
 const FALSCH = Symbol('falsch');
@@ -64,8 +64,8 @@ const VOM_GASTGEBER = {
   abschnitt: { lauf: ganz(0, 255), nr: ganz(0, 9) }, los: {},
   ausbau: { nr, faehigkeiten: karte(KOENNEN, ganz(0, MAX_STUFE)), wege: objekt({ q: weg, r: weg }), passive: karte(Object.keys(PASSIVE), ganz(0, MAX_STUFE)), evo: karte(KOENNEN, janein), relikte: karte(Object.keys(RELIKTE), ganz(0, 1)) },
   hand: { hand: ganz(0, 1e6), art: eins(['start', 'relikt', 'stufe', 'segen']), angebote: liste(angebot, 3), startkarten: ganz(0, 99), stufe: ganz(0, 999), neuMischen: ganz(0, 99), rest: zahl(0, 600) },
-  wartet: { nrn: liste(nr, SITZE) }, weiter: {}, pause: { von: oder(nr, null) }, verlaesst: { nr }, fertig: {},
-  ende: { sieg: janein, abgebrochen: janein, quellen: karte([...Object.keys(FAEHIGKEITEN), 'held', 'q', 'r', 'gift', 'brand', 'sonst', 'hagel', 'relikt'], zahl(0, 1e12)), schaden: liste(zahl(0, 1e12), SITZE), rausch: ganz(0, 1e7), stufe: ganz(0, 999) },
+  wartet: { nrn: liste(nr, SITZE), steht: janein }, pause: { von: oder(nr, null) }, verlaesst: { nr }, fertig: {},
+  ende: { sieg: janein, abgebrochen: janein, quellen: karte([...Object.keys(FAEHIGKEITEN), 'held', 'q', 'r', 'gift', 'brand', 'sonst', 'hagel', 'relikt', 'stern'], zahl(0, 1e12)), schaden: liste(zahl(0, 1e12), SITZE), rausch: ganz(0, 1e7), stufe: ganz(0, 999) },
   zumRaum: {}, tschuess: {},
 };
 

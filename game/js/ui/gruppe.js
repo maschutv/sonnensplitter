@@ -22,7 +22,7 @@ export class Gruppe {
       const anteil = Math.round((p.unten ? p.rettung : Math.max(0, p.hp / s.stats.hp)) * 200) / 200;
       setze('leben', anteil, (v) => { t.voll.style.transform = t.nach.style.transform = `scaleX(${v})`; });
       setze('weg', s.weg, (v) => t.el.classList.toggle('weg', v)); if (s.weg) { setze('text', 'gegangen', (v) => { t.zahl.textContent = v; }); continue; }
-      setze('text', p.unten ? 'Aufhelfen!' : `${Math.ceil(p.hp)} / ${s.stats.hp}`, (v) => { t.zahl.textContent = v; });
+      setze('waehlt', s.waehlt, (v) => t.el.classList.toggle('waehlt', v)); setze('text', p.unten ? 'Aufhelfen!' : s.waehlt ? 'Wählt Karten' : `${Math.ceil(p.hp)} / ${s.stats.hp}`, (v) => { t.zahl.textContent = v; });
       setze('unten', p.unten, (v) => t.el.classList.toggle('unten', v)); setze('knapp', !p.unten && anteil < 0.3, (v) => t.el.classList.toggle('knapp', v));
       setze('rollen', `${p.rollen}/${s.stats.dash}`, () => t.rollen.replaceChildren(...Array.from({ length: s.stats.dash }, (_, i) => neu('i', i < p.rollen ? 'an' : ''))));
       setze('q', Math.round((p.qCd > 0 ? 1 - p.qCd / (p.qMax || 1) : 1) * 40) / 40, (v) => { t.q.style.setProperty('--v', v); t.q.classList.toggle('bereit', v >= 1); });

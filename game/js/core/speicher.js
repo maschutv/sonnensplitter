@@ -3,6 +3,8 @@
 
 import { DAUERHAFT } from '../daten/ausbau.js';
 import { HELDEN } from '../daten/helden.js';
+import { ERFOLGE } from '../daten/erfolge.js';
+import { KRAEFTE } from '../daten/kraefte.js';
 import { WELTEN } from '../daten/welten.js';
 import { MODI, LEVEL } from '../daten/modi.js';
 import { saubererText, NAME_MAX } from './text.js';
@@ -46,11 +48,17 @@ function pruefeSchrein(r, held) {
   return Object.fromEntries(HELDEN.map(({ id }) => { const s = neu ? objekt(r.schrein[id]) : id === held ? r : {}; return [id, { staub: ganz(s.staub, 0, 1e7, 0), gekauft: pruefeGekauft(objekt(s.gekauft)) }]; }));
 }
 
+/** Zähler für Erfolge. Ältere Spielstände kennen nur Bestwerte; die Gegner des besten Laufs zählen als Anfang. */
+function pruefeTaten(t, r) {
+  const z = (k, max, std = 0) => ganz(t[k], 0, max, std);
+  return { kills: z('kills', 1e9, ganz(r.rekord?.kills, 0, 1e7, 0)), alphas: z('alphas', 1e7), sterne: z('sterne', 1e7), auftraege: z('auftraege', 1e7), fuersten: z('fuersten', 1e7), stufe: z('stufe', 1e4), rausch: z('rausch', 1e7), kraefte: z('kraefte', 2 ** (KRAEFTE.length - 1) - 1), sieger: z('sieger', 2 ** HELDEN.length - 1) };
+}
+
 export function pruefe(roh) {
   const r = roh && typeof roh === 'object' ? roh : {}, o = r.optionen && typeof r.optionen === 'object' ? r.optionen : {}, held = HELDEN.some((h) => h.id === r.held) ? r.held : 'bram';
   const level = pruefeLevel(r), w = objekt(r.wahl);
   return {
-    level, beste: pruefeBeste(objekt(r.beste)),
+    level, beste: pruefeBeste(objekt(r.beste)), taten: pruefeTaten(objekt(r.taten), r), erfolge: ERFOLGE.map((e) => e.id).filter((id) => Array.isArray(r.erfolge) && r.erfolge.includes(id)),
     wahl: { art: MODI.some((m) => m.id === w.art) ? w.art : 'level', nr: ganz(w.nr, 0, Math.min(level, LEVEL.length - 1), Math.min(level, LEVEL.length - 1)), welt: ganz(w.welt, 0, Math.min(level, WELTEN.length - 1), 0) },
     schrein: pruefeSchrein(r, held), held, name: typeof r.name === 'string' ? saubererText(r.name, NAME_MAX) : '',
     rekord: { welt: ganz(r.rekord?.welt, 0, 3, 0), kills: ganz(r.rekord?.kills, 0, 1e7, 0), siege: ganz(r.rekord?.siege, 0, 1e6, 0) }, gespielt: r.gespielt === true,

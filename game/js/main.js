@@ -5,6 +5,7 @@ import { Darstellung } from './grafik/darstellung.js';
 import { Klang } from './klang/klang.js';
 import { Eingabe } from './core/eingabe.js';
 import { lade, sichere, kaufe, verbuche } from './core/speicher.js';
+import { Taten } from './core/taten.js';
 import { createGame, update, naechsteWelt } from './spiel/spiel.js';
 import { Austeilung, offeneKarten } from './spiel/austeilung.js';
 import { erschuettere } from './spiel/kampf.js';
@@ -13,6 +14,7 @@ import { als } from './spiel/spieler.js';
 import { Anzeige } from './ui/anzeige.js';
 import { Schirme } from './ui/schirme.js';
 import { zeigeUpdate } from './ui/update.js';
+import { Erfolgsmeldung } from './ui/erfolge.js';
 import { HELDEN } from './daten/helden.js';
 import { Online } from './online.js';
 
@@ -20,6 +22,9 @@ const $ = (s) => document.querySelector(s), stand = lade();
 let G = null, geraete = [], modus = 'menue', endeIn = 0, puls = 0, buehne, bild; // modus: 'menue' | 'spiel' | 'halt'
 const klang = new Klang(), anzeige = new Anzeige();
 klang.stelle(stand.optionen);
+const taten = new Taten(stand), erfolg = new Erfolgsmeldung(); let erfolgIn = 0;
+/** Neue Erfolge vergeben, sichern und zeigen. */
+function pruefeErfolge() { const neu = taten.vergib(); if (!neu.length) return; sichere(stand); erfolg.melde(neu); klang.menue('erfolg'); }
 
 /** Kurz schwarz blenden, währenddessen umbauen. */
 async function blende(fn) { $('#blende').classList.add('an'); await new Promise((r) => setTimeout(r, 300)); fn(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); $('#blende').classList.remove('an'); }
@@ -28,7 +33,7 @@ let probe = null; // Spielwelt hinter der Heldenwahl
 const schirme = new Schirme(stand, {
   klang: (a) => klang.menue(a),
   raum() { return online.runde ? (online.gastgeber ? 'gastgeber' : 'gast') : null; },
-  schirm(id) { if (id === 'raum') online.uebernimmModus(); if (G && modus !== 'menue') anzeige.versteckt(id !== null); if (id === 'helden' && !probe) { probe = createGame(stand.held, {}, 11); probe.ev.length = 0; probe.p.face = 1.2; probe.p.schutz = 0; bild.betrete(probe); } if (id === 'titel') probe = null; },
+  schirm(id) { if (id === 'raum') online.uebernimmModus(); if (G && modus !== 'menue') anzeige.versteckt(id !== null); if (id === 'helden' && !probe) { probe = createGame(stand.held, {}, 11); probe.ev.length = 0; probe.p.face = 1.2; probe.p.schutz = 0; bild.betrete(probe); } if (id === 'titel') { probe = null; pruefeErfolge(); } },
   vorschau(id) { if (!probe) return; probe.held = HELDEN.find((h) => h.id === id); probe.p.angriff = { a: 1.2, t: 0, dauer: 0.5, n: 0 }; puls = 0; bild.figuren = []; },
   sichere() { sichere(stand); },
   kaufe(held, id) { const ok = kaufe(stand, held, id); klang.menue(ok ? 'kauf' : 'nein'); if (ok) sichere(stand); },
@@ -106,12 +111,14 @@ function abschluss(sieg, abgebrochen = false) {
   modus = 'halt'; const meine = new Set((G.frei ? [G.ich] : G.spieler).map((s) => s.held.id)); // online zählt nur der eigene Held
   for (const id of meine) stand.schrein[id].staub += Math.min(G.staub, STAUB_MAX);
   const e = verbuche(stand, G.modus, { sieg, zeit: G.zeit, welle: G.welle, kristall: G.stein ? G.stein.hp / G.stein.maxHp : 0, kills: G.kills, welt: G.weltIdx });
+  if (sieg) taten.sieg(meine); pruefeErfolge();
   sichere(stand); anzeige.versteckt(true); schirme.ende(G, sieg, abgebrochen, e, online.runde && { gastgeber: online.gastgeber });
 }
 
 // ------------------------------------------------------------------ Bildschleife
 function spielbild(dt) {
   if (online.runde) { G.ev = online.runde.ereignisse; erschuettere(G, G.ev, G.p); } else update(G, dt, G.spieler.map((s) => eingabe.lies(geraete[s.nr], buehne, G, s.p)));
+  taten.zaehle(G); if ((erfolgIn -= dt) <= 0) { erfolgIn = 1; pruefeErfolge(); }
   if (!stand.optionen.zahlen) bild.zahlen.liste.length = 0;
   klang.ereignisse(G.frei ? G.ev.filter((e) => e.t !== 'autsch' || e.nr === G.ich.nr) : G.ev); anzeige.zeige(G, dt, buehne);
   bild.zeige(G, G.stop > 0 ? dt * 0.12 : G.zeitlupe > 0 ? dt * 0.4 : dt); G.ev.length = 0;
@@ -130,9 +137,10 @@ function probebild(dt) {
 }
 
 /** Der Gastgeber rechnet für alle, auch wenn dieses Fenster gerade eine Pause zeigt oder verdeckt ist. */
-function rechneOnline(dt) {
+function rechneOnline(dt, verdeckt = false) {
   const { runde } = online; if (!runde.G || !G) return;
   runde.schritt(dt, modus === 'spiel' ? eingabe.lies('alles', buehne, G, G.p) : STILL); if (schirme.jetzt === 'wahl') schirme.wahl.schritt();
+  if (modus !== 'spiel' || verdeckt) { G.ev = runde.ereignisse; taten.zaehle(G); G.ev.length = 0; } // die Runde läuft weiter, auch wenn hier das Bild steht
 }
 const STILL = { x: 0, y: 0 };
 // Wird das Fenster nicht gezeichnet (verdeckt, verkleinert), läuft die Runde für die anderen über diese Uhr weiter.
@@ -140,7 +148,7 @@ let letzte = performance.now(), letztesBild = letzte;
 setInterval(() => {
   const jetzt = performance.now(); if (!online.runde || jetzt - letztesBild < 150) return;
   let rest = Math.min(1, (jetzt - letzte) / 1000); letzte = jetzt;
-  for (; rest > 0.001; rest -= 0.05) { rechneOnline(Math.min(0.05, rest)); if (G) G.ev.length = 0; }
+  for (; rest > 0.001; rest -= 0.05) { rechneOnline(Math.min(0.05, rest), true); }
 }, 50);
 
 function schleife(jetzt) {

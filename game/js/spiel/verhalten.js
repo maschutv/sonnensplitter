@@ -6,6 +6,7 @@ import { GEGNER } from '../daten/gegner.js';
 import { emit, wucht, warnung, zone, feindschuss, trefferRunde } from './kampf.js';
 import { RADIUS } from './gelaende.js';
 import { neuerGegner, schwarmArt, MAX_GEGNER } from './schwarm.js';
+import { zerspringt } from './alphas.js';
 
 const zurueck = (e, cd) => { e.zustand = 'jagt'; e.clip = 'move'; e.cd = cd; };
 const beginne = (e, zustand, zt, clip = 'attack') => { e.zustand = zustand; e.zt = zt; e.clip = clip; e.clipT = 0; e.los = false; };
@@ -250,7 +251,7 @@ export const VERHALTEN = {
 
 /** Was ein Gegner beim Sterben zurücklässt. */
 export function nachlass(G, e) {
-  const art = GEGNER[e.typ]?.nachlass;
+  const art = GEGNER[e.typ]?.nachlass; zerspringt(G, e);
   if (art === 'teilt' && !e.klein) for (const s of [-1, 1]) {
     const k = neuerGegner(G, e.typ, e.x + s * 0.4, e.y); Object.assign(k, { klein: true, r: k.r * 0.62, s: k.s * 0.62, xp: 1, vx: s * 5, vy: rnd(-3, 3), masse: 0.8, speed: k.speed * 1.35, dmg: k.dmg * 0.6 }); k.hp = k.maxHp *= 0.3;
   } else if (art === 'sporen' && Math.random() < 0.3 && G.zonen.length < 50) zone(G, { art: 'gift', feind: true, x: e.x, y: e.y, r: 1.35 * (e.elite ? 2 : 1), dmg: e.dmg * 0.7, takt: 0.5, dauer: 2 });

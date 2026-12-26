@@ -21,6 +21,7 @@ export function steuere(G) {
   const lava = G.welt.fluss.schaden > 0, ufer = (qx, qy) => Math.sign(qy - flussMitte(G.T, qx));
   let zx = null, zy = null, bd = 1e9;
   if (G.portal && (!G.beute.length || G.portal.t > 0 || G.zeit > (G.portal.robo ??= G.zeit + 8))) { zx = G.portal.x; zy = G.portal.y; }
+  else if (!freund && G.beute.some((b) => b.art === 'stern')) { const b = G.beute.find((q) => q.art === 'stern'); zx = b.x; zy = b.y; }
   else if (G.auftrag && !freund) { const A = G.auftrag, a = A.art === 'geleit' ? 0 : G.zeit * 0.5, r = { schuetzen: 2.5, geleit: 1.2, pfaehle: 2.4, dieb: 0 }[A.art]; zx = A.x + Math.cos(a) * r; zy = A.y + Math.sin(a) * r; }
   else if (G.altar) { zx = G.altar.x + 1.6; zy = G.altar.y; }
   else if (freund) { zx = freund.x; zy = freund.y; }

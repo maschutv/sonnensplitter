@@ -11,6 +11,9 @@ import { rollAnteil } from '../spiel/held.js';
 import { berechneMitte, blick } from '../spiel/spieler.js';
 import { GEGNER } from '../daten/gegner.js';
 import { HELDEN as HELDENDATEN } from '../daten/helden.js';
+import { ALPHAS } from '../daten/alphas.js';
+import { KRAEFTE, hatKraft } from '../daten/kraefte.js';
+import { ziele, NAH } from '../spiel/ziele.js';
 import { rnd, TAU, damp } from '../core/util.js';
 
 /** Kennfarben der Spieler im Koop. */
@@ -18,7 +21,7 @@ export const SPIELERFARBEN = ['#ffc23a', '#4fb8ff', '#8dff6a', '#ff7ad0'];
 
 const HELDEN = ['bram', 'liss', 'oona', 'tikk'], ARTEN = Object.keys(GEGNER), BOSSE = ['grimmwurz', 'schlackmaul', 'vesper'];
 const WELTTEILE = ['baum_rund', 'baum_hoch', 'leuchtpilz', 'busch', 'fels', 'huette', 'turmruine', 'bogen', 'mauer', 'laterne', 'grasbueschel', 'blume', 'baum_tot', 'basalt', 'schmiede', 'lavaschlot', 'rippen', 'kristallgruppe', 'kristallbaum', 'monolith', 'tempel', 'sternwarte', 'schwebestein', 'bruecke', 'altar'];
-const SACHEN = { edelstein: 460, herz: 20, magnet: 12, muenze: 160, truhe: 12, splitter: 320, kugel: 620, sichel: 140, meteor: 40, mine: 70, dorn: 260, irrlicht: 14, waldherz: 4, wurfhammer: 24, feder: 220, turm: 24, zahnrad: 60, leuchtpilz: 24, sonnenkeim: 2 };
+const SACHEN = { edelstein: 460, herz: 20, magnet: 12, muenze: 160, truhe: 12, splitter: 320, kugel: 620, sichel: 140, meteor: 40, mine: 70, dorn: 260, irrlicht: 14, waldherz: 4, wurfhammer: 24, feder: 220, turm: 24, zahnrad: 60, leuchtpilz: 24, sonnenkeim: 2, stern: 6 };
 const EIGENFARBE = new Set(['wurfhammer', 'zahnrad']); // bemalte Geschosse, die nicht eingefärbt werden
 const XPTON = { 1: ton('#5ad8ff'), 5: ton('#7dff8a'), 25: ton('#ffb03a') }, KANN_OBEN = new Set(['attack1', 'attack2', 'attack3', 'cast']);
 const drehung = (a) => Math.PI / 2 - a; // Spielwinkel -> Drehung um die Hochachse (Modelle blicken nach +z)
@@ -35,13 +38,13 @@ export class Darstellung {
     for (const k of HELDEN) this.scharen[k] = new Figurenschar(S, this.m[k], 10, { umrissBreite: 0.024, rand: '#ffe2b0', randStaerke: 0.55 });
     for (const k of ARTEN) this.scharen[k] = new Figurenschar(S, this.m[k], GEGNER[k].schwarm ? MAX_GEGNER + 60 : 260, { rand: '#a9b4ff', randStaerke: 0.75, umrissFarbe: '#16071c', umrissBreite: 0.034, glut: 1.9 });
     for (const k of BOSSE) this.scharen[k] = new Figurenschar(S, this.m[k], 2, { rand: '#ffb0a0', randStaerke: 0.6, umrissFarbe: '#1a0612', umrissBreite: 0.05, glut: 2.1 });
-    for (const k in SACHEN) this.sachen[k] = new Dinge(S, this.m[k], SACHEN[k], { schatten: ['truhe', 'dorn', 'meteor', 'waldherz', 'turm', 'leuchtpilz', 'sonnenkeim'].includes(k), glut: ['splitter', 'kugel', 'sichel', 'feder'].includes(k) ? 2.6 : 1.8 });
+    for (const k in SACHEN) this.sachen[k] = new Dinge(S, this.m[k], SACHEN[k], { schatten: ['truhe', 'dorn', 'meteor', 'waldherz', 'turm', 'leuchtpilz', 'sonnenkeim', 'stern'].includes(k), glut: ['splitter', 'kugel', 'sichel', 'feder'].includes(k) ? 2.6 : 1.8 });
     const atlas = baueAtlas();
     this.licht = new Partikel(S, 5200, true, atlas); this.staub = new Partikel(S, 1300, false, atlas); this.zeichen = new Bodenzeichen(S, 620); this.linien = new Linien(S, 900); this.zahlen = new Zahlen(S, 700);
     this.leeren();
   }
 
-  leeren() { Object.assign(this, { leichen: [], wellen: [], hiebe: [], strahlen: [], dornen: [], meteore: [], flecken: [] }); this.licht?.leer(); this.staub?.leer(); if (this.linien) this.linien.liste = []; if (this.zahlen) this.zahlen.liste = []; this.figuren = []; }
+  leeren() { Object.assign(this, { leichen: [], wellen: [], hiebe: [], strahlen: [], dornen: [], meteore: [], fall: [], flecken: [] }); this.licht?.leer(); this.staub?.leer(); if (this.linien) this.linien.liste = []; if (this.zahlen) this.zahlen.liste = []; this.figuren = []; }
 
   betrete(G) {
     this.welt?.weg(); this.leeren(); this.T = G.T; this.b.stimmung(G.welt); this.welt = baueWelt(this.szene, G.T, this.m, this.texturen);
@@ -93,6 +96,8 @@ export class Darstellung {
       case 'dorn': this.dornen.push({ x: e.x, z: e.y, y, s: e.s * rnd(0.85, 1.15), a: rnd(0, TAU), t: 0 }); if (this.dornen.length > 250) this.dornen.shift(); this.wolke(e.x, e.y, 2, [0.26, 0.2, 0.14], 0.5, 1.6, 0.5); this.funken(e.x, y + 0.2, e.y, ton('#b8f06a'), 3, 4, 0.07, 0.4); break;
       case 'wurzeln': for (let i = 0; i < 26; i++) { const a = i * 2.4, d = e.r * Math.sqrt(i / 26); this.dornen.push({ x: e.x + Math.cos(a) * d, z: e.y + Math.sin(a) * d, y, s: rnd(0.8, 1.35), a, t: -i * 0.008, halt: 2.6 }); } this.welle(e.x, e.y, e.r, ton('#a8f05a'), 0.5); this.wolke(e.x, e.y, 14, [0.25, 0.2, 0.13], 0.8, 5, 0.5); break;
       case 'meteor': this.meteore.push({ x: e.x, z: e.y, y, t: 0, zeit: e.dauer, s: e.r * 0.32, feind: e.feind }); if (!e.feind) this.wellen.push({ x: e.x, z: e.y, r: e.r, f: ton('#ff8a4a'), zeit: e.dauer, t: 0, h: 0.06, rueck: true }); break;
+      case 'stern': this.fall.push({ x: e.x, z: e.y, y, t: 0, zeit: e.dauer, f }); this.wellen.push({ x: e.x, z: e.y, r: 3.5, f, zeit: e.dauer, t: 0, h: 0.06, rueck: true }); break;
+      case 'kraft': { for (const r of [3, 6, 10]) this.welle(e.x, e.y, r, f, 0.4 + r * 0.05); this.funken(e.x, y + 1, e.y, f, 70, 12, 0.16, 0.9, 1); this.b.lichtblitz(e.x, 2.5, e.y, f, 240, 0.8, 22); if (mein) this.b.stoss = 0.8; break; }
       case 'rolle': this.wolke(e.x, e.y, 6, [0.42, 0.4, 0.38], 0.55, 2.4, 0.35); break;
       case 'knapp': L.neu({ x: e.x, y: y + 1, z: e.y, zeit: 0.25, s0: 0.9, farbe: [1, 1, 1], form: FORM.stern }); break;
       case 'autsch': if (mein) this.b.schaden = 1; this.zahlen.neu(e.x, y + 2, e.y, Math.round(e.d), ton('#ff4a4a'), 1.35); this.funken(e.x, y + 1, e.y, ton('#ff5a5a'), 14, 6, 0.1); break;
@@ -122,6 +127,7 @@ export class Darstellung {
       const y = this.hoehe(b.x, b.y), hup = Math.sin(t * 3 + b.x * 2) * 0.08 + (b.t < 0.35 ? Math.sin((b.t / 0.35) * Math.PI) * 0.8 : 0);
       if (b.art === 'xp') S.edelstein.dazu(b.x, y + 0.2 + hup, b.y, t * 2 + b.x, b.wert >= 25 ? 1.7 : b.wert >= 5 ? 1.25 : 0.95, XPTON[b.wert >= 25 ? 25 : b.wert >= 5 ? 5 : 1]);
       else if (b.art === 'truhe') { S.truhe.dazu(b.x, y, b.y, Math.sin(t * 2) * 0.15, 1.15 + Math.sin(t * 5) * 0.03); Z.dazu(ZEICHEN.rune, b.x, y + 0.05, b.y, 1.7, 1.7, 0, ton('#ffd45a'), 0.7, 0); if (Math.random() < 0.3) this.licht.neu({ x: b.x + rnd(-0.6, 0.6), y: 0.3, z: b.y + rnd(-0.6, 0.6), vy: rnd(1, 3), zeit: 1, s0: 0.1, farbe: ton('#ffd45a'), form: FORM.glut }); }
+      else if (b.art === 'stern') this.stern(b, y, dt);
       else S[b.art].dazu(b.x, y + 0.35 + hup, b.y, t * 2.4 + b.x, 1.15);
     }
     for (const s of G.schuesse) {
@@ -131,7 +137,8 @@ export class Darstellung {
     }
     for (const s of G.feindschuesse) { const y = this.hoehe(s.x, s.y) + 0.75, f = ton(s.farbe), w = 1 + Math.sin(t * 18 + s.x) * 0.1; S.kugel.dazu(s.x, y, s.y, 0, (s.r / 0.2) * w * 0.85, [0.42 + f[0] * 0.2, f[1] * 0.16, 0.12 + f[2] * 0.22]); this.licht.neu({ x: s.x, y, z: s.y, zeit: 0.05, s0: s.r * 2.9, s1: s.r * 2.6, farbe: [0.95, f[1] * 0.3 + 0.05, f[2] * 0.4 + 0.12], a: 0.7, form: FORM.glut }); Z.dazu(ZEICHEN.schatten, s.x, y - 0.7, s.y, 0.4, 0.4, 0, f, 0.8, 1); }
     for (const m of G.minen) S.mine.dazu(m.x, this.hoehe(m.x, m.y), m.y, m.x, Math.min(1, m.t * 5) * (1 + Math.sin(t * 9 + m.x) * 0.06));
-    for (const s of G.spieler) this.begleiter(s, dt);
+    for (const s of G.spieler) { this.begleiter(s, dt); if (s.kraft && !s.weg) this.kraft(s, dt); }
+    this.wegpfeile(G);
     if (G.stein) this.kristall(G.stein);
 
     for (const z of G.zonen) {
@@ -169,6 +176,31 @@ export class Darstellung {
     if (R.sternfreund && lebt) { const o = sternOrt(s.p, t), y = 1.6 + Math.sin(t * 4) * 0.12; S.edelstein.dazu(o.x, y, o.y, t * 3, 1.15, ton('#ffd45a')); if (Math.random() < dt * 20) this.licht.neu({ x: o.x, y, z: o.y, vy: 0.5, zeit: 0.45, s0: 0.26, farbe: ton('#ffe27a'), a: 0.5 }); }
     if (R.lichtschild && lebt && s.schildIn <= 0) Z.dazu(ZEICHEN.rune, s.p.x, this.hoehe(s.p.x, s.p.y) + 0.08, s.p.y, 1.15, 1.15, 0, ton('#ffe27a'), 0.6, 1);
     for (const q of s.strahlen) Z.dazu(ZEICHEN.strahl, s.p.x, 0.6, s.p.y, q.len / 2, q.breite, q.a, ton(q.farbe), 0.95, 0.12 + Math.sin(t * 40) * 0.05);
+  }
+
+  /** Liegende Sternschnuppe in der Farbe ihrer Kraft; kurz vor dem Verglühen flackert sie. */
+  stern(b, y, dt) {
+    const t = this.zeit, f = ton(KRAEFTE[b.wert].farbe), an = b.t > 22 && Math.sin(t * 14) < 0 ? 0.35 : 1, auf = Math.min(1, b.t * 4);
+    this.sachen.stern.dazu(b.x, y + 1.35 + Math.sin(t * 2.6) * 0.16, b.y, Math.sin(t * 1.9) * 0.6, 2.7 * auf, f.map((k) => (0.12 + k * 0.95) * an), -0.45); this.zeichen.dazu(ZEICHEN.rune, b.x, y + 0.07, b.y, 1.9, 1.9, 0, f, 0.95 * an, Math.max(0, 1 - b.t / 28));
+    this.linien.strecke([b.x, y + 3, b.y], [b.x, 22, b.y], 0.5 + Math.sin(t * 4) * 0.1, f, dt * 1.6 + 0.01, 0.12); this.glut(b.x, y + 1.35, b.y, f, 2.6, 0.05, 0.16);
+    if (Math.random() < dt * 24) { const a = rnd(0, TAU); this.licht.neu({ x: b.x + Math.cos(a), y, z: b.y + Math.sin(a), vy: rnd(1.5, 4), zeit: 0.9, s0: 0.13, farbe: f, form: FORM.funke }); }
+  }
+
+  /** Aura eines Helden mit Sternenkraft; der Ring läuft mit der Restzeit ab. */
+  kraft(s, dt) {
+    const { p } = s, K = KRAEFTE[s.kraft.art], f = ton(K.farbe), y = this.hoehe(p.x, p.y), t = this.zeit, riese = K.id === 'riese', r = riese ? 2.6 : 1.7;
+    this.zeichen.dazu(ZEICHEN.rune, p.x, y + 0.07, p.y, r, r, 0, f, 1, s.kraft.t / K.dauer); if (K.id === 'stille') this.zeichen.dazu(ZEICHEN.sog, p.x, y + 0.06, p.y, 9, 9, 0, f, 0.35, 1);
+    this.glut(p.x, y + (riese ? 2 : 1), p.y, f, 1.6, 0.05, riese ? 0.08 : 0.2);
+    if (Math.random() < dt * 60) { const a = rnd(0, TAU), w = r * rnd(0.3, 0.8); this.licht.neu({ x: p.x + Math.cos(a) * w, y: y + rnd(0, 1), z: p.y + Math.sin(a) * w, vy: rnd(2, 5), zeit: 0.6, s0: rnd(0.1, 0.24), farbe: f, form: Math.random() < 0.3 ? FORM.stern : FORM.funke }); }
+  }
+
+  /** Pfeile am Boden vor den Füßen: Dort schaut man im Kampf hin. */
+  wegpfeile(G) {
+    for (const [i, z] of ziele(G).entries()) for (const { p } of G.frei ? [G.ich] : G.spieler) {
+      const dx = z.x - p.x, dy = z.y - p.y; if (p.hp <= 0 || Math.hypot(dx, dy) < NAH + 1) continue;
+      const a = Math.atan2(dy, dx), f = ton(z.farbe), gross = i ? 0.42 : 0.62;
+      for (let k = 0; k < 3; k++) { const w = (this.zeit * (z.eilig ? 1.5 : 0.8) + k / 3) % 1, r = 1.5 + w * 2.6, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; this.zeichen.dazu(ZEICHEN.pfeil, x, this.hoehe(x, y) + 0.11, y, gross, gross, a, f, Math.min(1, Math.sin(w * Math.PI) * 1.5), 1); }
+    }
   }
 
   /** Ziele des laufenden Auftrags. Nachtpfähle und der Dieb selbst werden mit den Gegnern gezeichnet. */
@@ -214,6 +246,8 @@ export class Darstellung {
     this.dornen = this.dornen.filter((d) => d.t < (d.halt || 0.55) + 0.25);
     for (const m of this.meteore) { m.t += dt; const k = m.t / m.zeit, h = 11 * (1 - k); S.meteor.dazu(m.x + h * 0.34, m.y + h + 0.3, m.z - h * 0.6, m.t * 7, m.s * 0.95, undefined, m.t * 9); for (let i = 0; i < 2; i++) this.licht.neu({ x: m.x + h * 0.34 + rnd(-0.2, 0.2), y: m.y + h + 0.4, z: m.z - h * 0.6, vx: 2, vy: 4, vz: -3, zeit: 0.32, s0: m.s * 0.8, s1: 0.1, farbe: ton(m.feind ? '#ff4a1a' : '#ff8a2a'), a: 0.5, form: FORM.flamme, dreh: 0 }); }
     this.meteore = this.meteore.filter((m) => m.t < m.zeit);
+    for (const m of this.fall) { m.t += dt; const h = 19 * (1 - m.t / m.zeit), x = m.x - h * 0.7, y = m.y + h + 0.8, z = m.z - h * 0.35; S.stern.dazu(x, y, z, m.t * 9, 2, m.f.map((k) => 0.3 + k)); this.glut(x, y, z, m.f, 1.9, 0.06, 0.6); for (let i = 0; i < 3; i++) this.licht.neu({ x: x + rnd(-0.3, 0.3), y: y + rnd(-0.3, 0.3), z, vx: -3, vy: 4, vz: -1.5, zeit: rnd(0.4, 0.9), s0: rnd(0.25, 0.6), s1: 0.04, farbe: m.f, a: 0.7, form: i ? FORM.glut : FORM.stern }); }
+    this.fall = this.fall.filter((m) => m.t < m.zeit);
     for (const l of this.leichen) {
       l.t += dt; const k = l.t / l.zeit;
       if (!l.boss) { l.vh -= 16 * dt; l.h = Math.max(0.05, l.h + l.vh * dt); l.x += l.vx * dt * 1.1; l.z += l.vz * dt * 1.1; l.rx -= dt * 5.5; }
@@ -226,14 +260,21 @@ export class Darstellung {
     for (const e of G.gegner) {
       const s = this.scharen[e.typ], y = e.fliegt ? Math.max(0, this.hoehe(e.x, e.y)) : this.hoehe(e.x, e.y), auf = e.boss ? 1 : e.auftritt;
       const kalt = e.frost > 0, gift = e.brennt > 0;
-      const tonwert = kalt ? [0.55, 1.1, 1.5] : e.elite ? [1.35, 1.0, 0.72] : gift ? (e.gift ? [0.85, 1.25, 0.6] : [1.35, 0.85, 0.65]) : undefined;
-      s.dazu({ x: e.x, y: y - (1 - auf) * 0.9, z: e.y, dreh: drehung(e.face), s: e.s, clip: e.clip, t: e.clipT, blitz: e.blitz * Math.min(1, 1.6 / Math.sqrt(e.masse)) * (e.boss ? 0.8 : 1), ton: tonwert, loesung: auf < 1 ? (1 - auf) * 0.8 : 0, stauch: e.boss ? 0 : (e.blitz * 0.16) / Math.sqrt(e.masse) });
+      const tonwert = kalt ? [0.55, 1.1, 1.5] : e.elite ? this.alphaTon(e) : gift ? (e.gift ? [0.85, 1.25, 0.6] : [1.35, 0.85, 0.65]) : undefined;
+      s.dazu({ x: e.x, y: y - (1 - auf) * 0.9, z: e.y, dreh: drehung(e.face), s: e.s, clip: e.clip, t: e.clipT, blitz: Math.max(kalt ? 0.3 : 0, e.blitz * Math.min(1, 1.6 / Math.sqrt(e.masse)) * (e.boss ? 0.8 : 1)), ton: tonwert, loesung: auf < 1 ? (1 - auf) * 0.8 : 0, stauch: e.boss ? 0 : (e.blitz * 0.16) / Math.sqrt(e.masse) });
       if (e.fliegt || e.boss) this.zeichen.dazu(ZEICHEN.schatten, e.x, y + 0.04, e.y, e.r * 1.5, e.r * 1.5, 0, [0, 0, 0], 0.8, 1);
-      if (e.elite) this.zeichen.dazu(ZEICHEN.rune, e.x, y + 0.05, e.y, e.r * 1.9, e.r * 1.9, 0, ton('#ff5a4a'), 0.85, 0);
+      if (e.elite) {
+        const f = ton(ALPHAS[e.alpha]?.farbe ?? '#ff5a4a'); this.zeichen.dazu(ZEICHEN.rune, e.x, y + 0.05, e.y, e.r * 2.1, e.r * 2.1, 0, f, 1, e.schirm > 0 ? 1 : 0);
+        if (e.schirm > 0) { this.glut(e.x, y + e.r, e.y, f, e.r * 3.4, 0.05, 0.5); this.zeichen.dazu(ZEICHEN.welle, e.x, y + e.r * 1.4, e.y, e.r * 2, e.r * 2, 0, f, 1, 0.55); }
+        if (Math.random() < 0.35) this.licht.neu({ x: e.x + rnd(-e.r, e.r), y: y + rnd(0.2, 1.6), z: e.y + rnd(-e.r, e.r), vy: rnd(1, 2.6), zeit: 0.7, s0: 0.2, farbe: f, a: 0.8, form: ALPHAS[e.alpha]?.id === 'glut' ? FORM.flamme : FORM.glut, dreh: 0 });
+      }
       if (e.auftritt < 0.2 && Math.random() < 0.3) this.wolke(e.x, e.y, 1, [0.16, 0.1, 0.25], 0.7, 1, 0.5);
       if (gift && Math.random() < 0.05) this.licht.neu({ x: e.x + rnd(-0.3, 0.3), y: y + rnd(0.3, 1), z: e.y, vy: 1.4, zeit: 0.45, s0: 0.24, farbe: ton(e.gift ? '#b8f04a' : '#ff8a2a'), a: 0.7, form: e.gift ? FORM.glut : FORM.flamme, dreh: 0 });
     }
   }
+
+  /** Alphawesen tragen die Farbe ihrer Eigenschaft. */
+  alphaTon(e) { const f = ALPHAS[e.alpha] && ton(ALPHAS[e.alpha].farbe); return f ? f.map((k) => 0.72 + k * 0.75) : [1.35, 1.0, 0.72]; }
 
   /** Kamera hält alle Figuren im Bild. */
   kamera(G, dt) {
@@ -259,9 +300,9 @@ export class Darstellung {
     const an = p.angriff, soll = an && p.hp > 0 && !p.sprung && p.roll <= 0 ? 1 : 0; A.oben = damp(A.oben, soll, soll ? 34 : 13, dt); if (an) A.ang = { clip: 'attack' + (an.n + 1), t: (an.t / an.dauer) * (s.modell.clips['attack' + (an.n + 1)].frames / 30) };
     // In Bewegung neigt sich der Körper in die Kurve
     const nl = -((p.my * Math.cos(p.face) - p.mx * Math.sin(p.face)) / 9); A.neigZ = damp(A.neigZ, v > 1 ? nl * 0.22 : 0, 8, dt);
-    const gross = p.rAktiv > 0 && id === 'bram' ? 1.32 : 1; A.gross = damp(A.gross || 1, gross, 8, dt);
-    const blink = p.schutz > 0 && p.hp > 0 && !p.rAktiv && p.roll <= 0 && Math.sin(this.zeit * 45) > 0.3 ? 0.35 : 0;
-    const o = { x: p.x, y, z: p.y, dreh: drehung(p.face), rz: A.neigZ, s: 1.12 * A.gross, bild, blitz: blink, oben: KANN_OBEN.has(A.ang?.clip) ? { ...A.ang, w: A.oben > 0.02 ? A.oben : 0 } : null, ton: p.rAktiv ? [1.1, 1.06, 1] : undefined };
+    const riese = hatKraft(spieler, 'riese'), gross = riese ? 2.1 : p.rAktiv > 0 && id === 'bram' ? 1.32 : 1; A.gross = damp(A.gross || 1, gross, 8, dt);
+    const blink = p.schutz > 0 && p.hp > 0 && !p.rAktiv && !riese && p.roll <= 0 && Math.sin(this.zeit * 45) > 0.3 ? 0.35 : 0;
+    const o = { x: p.x, y, z: p.y, dreh: drehung(p.face), rz: A.neigZ, s: 1.12 * A.gross, bild, blitz: blink, oben: KANN_OBEN.has(A.ang?.clip) ? { ...A.ang, w: A.oben > 0.02 ? A.oben : 0 } : null, ton: riese ? [1.2, 1.08, 0.82] : p.rAktiv ? [1.1, 1.06, 1] : undefined };
     s.dazu(o);
     // Schnelle Bewegung zieht ein Lichtband hinter sich her
     const gf = ton(held.farbe), alt = A.ort || [p.x, y, p.y], weg = Math.hypot(p.x - alt[0], p.y - alt[2]);
@@ -278,6 +319,8 @@ export class Darstellung {
     if (p.unten) { // gefallen: Säule zeigt, wo Hilfe nötig ist, der Kreis füllt sich beim Aufhelfen
       this.zeichen.dazu(ZEICHEN.rune, p.x, boden, p.y, 2.4, 2.4, 0, kf, 1, p.rettung);
       this.linien.strecke([p.x, 0, p.y], [p.x, 14, p.y], 0.4 + Math.sin(this.zeit * 5) * 0.1, kf, dt * 1.6 + 0.01, 0.12);
+    } else if (spieler.waehlt) { // wählt gerade Karten und ist so lange geschützt
+      const f = ton('#ffe27a'); this.zeichen.dazu(ZEICHEN.rune, p.x, boden, p.y, 1.7, 1.7, 0, f, 1, 1); this.glut(p.x, y + 1, p.y, f, 3.2, 0.05, 0.3); if (Math.random() < 0.25) this.licht.neu({ x: p.x + rnd(-0.9, 0.9), y: y + rnd(0, 0.6), z: p.y + rnd(-0.9, 0.9), vy: rnd(1, 2.2), zeit: 0.9, s0: 0.14, s1: 0.02, farbe: f, form: FORM.funke });
     } else this.zeichen.dazu(ZEICHEN.rune, p.x, boden, p.y, koop ? 1.1 : 0.85, koop ? 1.1 : 0.85, 0, kf, koop ? 0.95 : 0.55, 0);
   }
 

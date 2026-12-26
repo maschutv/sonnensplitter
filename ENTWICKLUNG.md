@@ -13,6 +13,15 @@ Jedes der neun Level hat eigene Arten: `SCHAREN` in `daten/gegner.js` nennt sie,
 ## Aufträge und Relikte
 Alle 22 Sekunden wechseln sich Aufträge und Sonnenaltäre ab, bis der Nachtfürst kommt. Texte und Zeiten: `daten/auftraege.js`, Ablauf: `spiel/auftrag.js` (je Art `beginne` und `schritt`). Lohn ist ein Relikt aus `daten/relikte.js`; was von selbst wirkt, steht in `spiel/relikte.js`, Schutz und Schaden in `spiel/kampf.js`. Ein neues Relikt braucht ein Feld auf dem Symbolblatt `relikte.jpg` in gleicher Reihenfolge.
 
+## Sternschnuppen, Alphawesen, Wegweiser
+- Sternenkräfte: Werte in `daten/kraefte.js`, Ablauf in `spiel/sterne.js`. Der Spieler trägt sie in `s.kraft`
+- Alphawesen: Namen in `daten/alphas.js`, Wirkung in `spiel/alphas.js`
+- Beide Listen reisen online als Nummer mit: neue Einträge nur anhängen und `FASSUNG` erhöhen
+- `spiel/ziele.js` nennt die Ziele; `ui/wegweiser.js` (Bildschirm), `grafik/darstellung.js` (Boden) und die Karte zeigen sie
+
+## Erfolge
+Liste in `daten/erfolge.js`, Zähler und Vergabe in `core/taten.js`, Anzeige in `ui/erfolge.js`. Ein neuer Erfolg braucht dort einen Eintrag mit `wert(stand)`; neue Zähler kommen in `pruefeTaten` (`core/speicher.js`) dazu.
+
 ## Sonnenschrein
 Staub und Käufe gehören je einem Helden (`stand.schrein[held]`, `core/speicher.js`). Spielstände bis Version 1.2 gehen an den zuletzt gespielten Helden.
 
@@ -25,6 +34,7 @@ Alle brauchen dieselbe Version. Es gibt keinen Spielserver: Der PC des Gastgeber
 - `game/js/netz/code.js` Einladungscode · `leitung.js` WebRTC-Verbindung mit Grenzen für Größe und Menge · `nachrichten.js` erlaubte Nachrichten und ihre Prüfung · `abbild.js` Spielstand als Bytes
 - `gastgeber.js` und `gast.js` Ablauf beider Rollen · `spiegel.js` Spielbild des Gastes: eigene Figur sofort, alles andere geglättet
 - `game/js/online.js` verbindet das mit Menüs und Grafik, `ui/raum.js` zeigt die Bildschirme
+- Karten wählt jeder für sich: Die Figur steht mit `s.waehlt` geschützt da, alle anderen spielen weiter. Still steht die Welt nur vor dem Aufbruch oder wenn alle Lebenden wählen (`pruefeWahl` in `gastgeber.js`)
 - Ändert sich etwas am Datenformat, `FASSUNG` in `nachrichten.js` erhöhen.
 
 ## Mehrere Spieler
@@ -34,7 +44,7 @@ Alles, was einem Helden gehört, steckt in einem Spieler-Objekt (`game/js/spiel/
 - `game/js/spiel/` reine Spiellogik ohne Grafik, meldet Ereignisse über `G.ev`
 - `game/js/grafik/` Three.js: Figuren (`modelle.js`), Boden, Partikel, Kamera; `darstellung.js` übersetzt Ereignisse in Effekte
 - `game/js/klang/` Geräusche und Musik, im Programm erzeugt · `game/js/ui/` Anzeige und Menüs · `game/js/daten/` alle Werte
-- `blender/` Python-Quellen aller 80 Modelle. Neu exportieren: `blender -b -P blender/alles_exportieren.py`. Steckt Brams Hammer im Körper? `python blender/durchdringung.py`
+- `blender/` Python-Quellen aller 81 Modelle. Neu exportieren: `blender -b -P blender/alles_exportieren.py`. Steckt Brams Hammer im Körper? `python blender/durchdringung.py`
 
 ## Herkunft
 Figuren, Welten und Musik sind selbst gebaut. Titelbild, Symbole und Bodentexturen stammen aus Google Flow. Three.js (MIT) liegt in `game/vendor/three`.

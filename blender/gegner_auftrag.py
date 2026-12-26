@@ -1,4 +1,4 @@
-"""Figuren und Dinge der Aufträge: Sonnenkeim, Nachtpfahl, Schatzdieb."""
+"""Figuren und Dinge der Ereignisse: Sonnenkeim, Nachtpfahl, Schatzdieb, Sternschnuppe."""
 import math
 
 from formen import Modell
@@ -76,4 +76,20 @@ def dieb():
     return m
 
 
-ALLE = [sonnenkeim, nachtpfahl, dieb]
+def stern():
+    """Sternschnuppe: fünf Zacken mit Grat, steht aufrecht. Weiß, damit das Spiel sie in der Farbe ihrer Kraft einfärbt."""
+    m = Modell('stern')
+    rand = []
+    for i in range(10):
+        a = math.pi / 2 + i * math.pi / 5; r = 0.52 if i % 2 == 0 else 0.24; rand.append((r * math.cos(a), 0, r * math.sin(a)))
+    pts = [(0, -0.17, 0), (0, 0.17, 0)] + rand
+    tris = [(0, 2 + i, 2 + (i + 1) % 10) for i in range(10)] + [(1, 2 + (i + 1) % 10, 2 + i) for i in range(10)]
+    # Außenrichtung: vorn (y < 0) und hinten (y > 0) getrennt prüfen
+    def aussen(t):
+        p, q, s = (pts[k] for k in t); u = [q[k] - p[k] for k in range(3)]; v = [s[k] - p[k] for k in range(3)]
+        return (u[2] * v[0] - u[0] * v[2]) * (-1 if t[0] == 0 else 1) > 0
+    m.add(pts, [t if aussen(t) else (t[0], t[2], t[1]) for t in tris], '#d8d0c0', glow=0.45, flat=True, top='#ffffff', shade=0.3)
+    return m
+
+
+ALLE = [sonnenkeim, nachtpfahl, dieb, stern]

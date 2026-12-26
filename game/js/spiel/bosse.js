@@ -5,7 +5,7 @@ import { BOSSE } from '../daten/gegner.js';
 import { schiebeHeraus } from './gelaende.js';
 import { emit, wucht, verletze, feindschuss, warnung, spaeter, zone } from './kampf.js';
 import { neuerGegner, schwarmArt } from './schwarm.js';
-import { naechsteFigur, lebende, anker } from './spieler.js';
+import { naechsteFigur, kaempfende, anker } from './spieler.js';
 
 export function rufeBoss(G, typ = G.welt.boss) {
   const d = BOSSE[typ], p = anker(G), a = Math.atan2(-p.y, -p.x) + rnd(-0.3, 0.3);
@@ -24,7 +24,7 @@ export function rufeBoss(G, typ = G.welt.boss) {
 
 const spiele = (b, clip) => { b.clip = clip; b.clipT = 0; };
 /** Der Fürst nimmt sich je Angriff eine Figur vor. */
-const opfer = (G, b) => (b.ziel?.hp > 0 ? b.ziel : (b.ziel = naechsteFigur(G, b.x, b.y)));
+const opfer = (G, b) => (b.ziel?.hp > 0 && !b.ziel.von.waehlt ? b.ziel : (b.ziel = naechsteFigur(G, b.x, b.y)));
 const zuHeld = (G, b) => { const p = opfer(G, b); return Math.atan2(p.y - b.y, p.x - b.x); };
 
 /** Jedes Muster startet den Angriff und liefert seine Dauer in Sekunden. */
@@ -62,7 +62,7 @@ const MUSTER = {
   },
   regen(G, b) { // Glutregen um den Helden
     spiele(b, 'cast'); const n = b.wut ? 16 : 11;
-    for (let i = 0; i < n; i++) spaeter(G, 0.4 + i * 0.13, (g) => { if (b.dead) return; const p = pick(lebende(g))?.p || g.mitte, x = p.x + rnd(-6, 6), y = p.y + rnd(-6, 6); emit(g, 'meteor', { x, y, r: 2, dauer: 0.95, feind: true }); warnung(g, { form: 'kreis', x, y, r: 2, dauer: 0.95, dmg: b.dmg, danach: () => { emit(g, 'beben', { x, y, r: 2, farbe: '#ff8126' }); wucht(g, 0, 0.12); } }); });
+    for (let i = 0; i < n; i++) spaeter(G, 0.4 + i * 0.13, (g) => { if (b.dead) return; const p = pick(kaempfende(g))?.p || g.mitte, x = p.x + rnd(-6, 6), y = p.y + rnd(-6, 6); emit(g, 'meteor', { x, y, r: 2, dauer: 0.95, feind: true }); warnung(g, { form: 'kreis', x, y, r: 2, dauer: 0.95, dmg: b.dmg, danach: () => { emit(g, 'beben', { x, y, r: 2, farbe: '#ff8126' }); wucht(g, 0, 0.12); } }); });
     return 2.9;
   },
   faecher(G, b) {
@@ -99,7 +99,7 @@ export function bewegeBoss(G, dt) {
     b.face = turnTo(b.face, Math.atan2(dy, dx), 4 * dt);
     const halte = b.typ === 'vesper' ? 6 : 2.4;
     if (d > halte) { vx = (dx / d) * b.speed; vy = (dy / d) * b.speed; } else if (b.typ === 'vesper') { vx = (-dy / d) * b.speed; vy = (dx / d) * b.speed; }
-    if (b.zt <= 0) { const m = BOSSE[b.typ].muster; b.zustand = 'greift'; if (G.spieler.length > 1) b.ziel = pick(lebende(G))?.p; b.zt = MUSTER[m[b.folge++ % m.length]](G, b); }
+    if (b.zt <= 0) { const m = BOSSE[b.typ].muster; b.zustand = 'greift'; if (G.spieler.length > 1) b.ziel = pick(kaempfende(G))?.p; b.zt = MUSTER[m[b.folge++ % m.length]](G, b); }
   } else if (b.zt <= 0) { b.unverwundbar = false; b.zustand = 'jagt'; b.zt = (b.wut ? 0.55 : 1.0) + rnd(0, 0.4); spiele(b, 'move'); }
   b.mx = damp(b.mx, vx, 5, dt); b.my = damp(b.my, vy, 5, dt);
   b.x += b.mx * dt; b.y += b.my * dt; b.vx = b.vy = 0;

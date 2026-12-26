@@ -4,6 +4,18 @@ Das Programm ist nicht signiert. Windows warnt deshalb beim ersten Start: „Wei
 
 ![Aschegrund](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/aschegrund.jpg)
 
+## Neu in 1.4.0
+- **Neuer Wegweiser:** Ein großer Pfeil mit Entfernung führt zum Auftrag, dazu leuchten Pfeile am Boden vor deinen Füßen. Wird die Zeit knapp, färbt sich alles rot
+- **Sternschnuppen:** Fang sie, bevor sie verglühen, und du bekommst kurz eine von vier Sternenkräften: Sonnenriese, Zeitstille, Sternenregen oder Goldrausch
+- **Alphawesen mit Eigenarten:** Sie legen Feuerspuren, tragen einen Schirm, rufen Verstärkung, zerspringen oder werden rasend
+- **Online wartet niemand mehr:** Beim Aufstieg hält das Spiel nur noch bei dem an, der gerade Karten wählt. Seine Figur ist so lange geschützt
+- **16 Erfolge** mit Sonnenstaub für jeden Helden
+- Online brauchen alle Mitspieler die neue Version
+
+| Wegweiser | Sonnenriese |
+|---|---|
+| ![Wegweiser](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/wegweiser.jpg) | ![Sonnenriese](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/sonnenriese.jpg) |
+
 ## Neu in 1.3.2
 - **Tikk ist stärker:** Seine Blitzbolzen durchschlagen jetzt einen Gegner und springen häufiger und weiter über. Dazu etwas mehr Leben und Rüstung
 

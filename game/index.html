@@ -23,7 +23,8 @@
   <div id="rausch" hidden><b></b><span>Rausch</span></div>
   <div id="ansage"></div>
   <div id="weltkarte" hidden><small></small><h2></h2><p></p></div>
-  <div id="altarpfeil" hidden><i></i><span></span></div>
+  <div id="wegweiser"></div>
+  <div id="kraft" hidden><b></b><span></span><div class="balken"><i class="voll"></i></div></div>
   <div id="gruppe"></div>
   <div id="unten">
     <div id="held"><img id="kopf" alt=""><div><div class="balken leben"><i class="nach"></i><i class="voll"></i><span></span></div><div id="rollen"></div></div></div>
@@ -38,7 +39,7 @@
   <div class="titelblock">
     <h1>Sonnensplitter</h1>
     <p>Die Sonne ist zerbrochen. Hol sie zurück, Splitter für Splitter.</p>
-    <nav><button data-zu="modi" class="haupt">Spielen</button><button data-zu="online">Online spielen</button><button data-zu="werkstatt">Sonnenschrein</button><button data-zu="hilfe">Steuerung</button><button data-zu="optionen">Einstellungen</button><button id="vollbild">Vollbild</button><button id="beenden">Beenden</button></nav>
+    <nav><button data-zu="modi" class="haupt">Spielen</button><button data-zu="online">Online spielen</button><button data-zu="werkstatt">Sonnenschrein</button><button data-zu="erfolge">Erfolge</button><button data-zu="hilfe">Steuerung</button><button data-zu="optionen">Einstellungen</button><button id="vollbild">Vollbild</button><button id="beenden">Beenden</button></nav>
   </div>
   <p id="rekord"></p>
   <div id="update" hidden><b></b><button hidden></button><div class="balken" hidden><i class="voll"></i></div><p role="status"></p></div>
@@ -94,6 +95,12 @@
   <nav class="fuss"><button data-zu="titel">Zurück</button></nav>
 </section>
 
+<section id="erfolge" class="schirm dunkel">
+  <header><h2>Erfolge</h2><p></p></header>
+  <div class="ehrungen"></div>
+  <nav class="fuss"><button data-zu="titel">Zurück</button></nav>
+</section>
+
 <section id="baum" class="schirm dunkel">
   <header><h2></h2><p></p></header>
   <div class="reiter"></div>
@@ -113,10 +120,10 @@
     <dt><kbd>Esc</kbd></dt><dd>Pause.</dd>
     <dt><kbd>Gamepad</kbd></dt><dd>Linker Stick läuft, rechter zielt. A rollt, X ist Q, Y ist R, Start ist Pause.</dd>
     <dt><kbd>Zu zweit</kbd></dt><dd>An einer Tastatur: Pfeiltasten laufen, Umschalt rechts rollt, Punkt ist Q, Minus ist R.</dd>
-    <dt><kbd>Online</kbd></dt><dd>Jeder läuft frei. Der Pfeil am Rand zeigt zu Gefallenen, Esc hält für alle an.</dd>
+    <dt><kbd>Online</kbd></dt><dd>Jeder läuft frei. Wer Karten wählt, ist geschützt, die anderen spielen weiter. Der Pfeil am Rand zeigt zu Gefallenen, Esc hält für alle an.</dd>
     <dt><kbd>F11</kbd></dt><dd>Vollbild an und aus, auch mit Alt + Eingabe.</dd>
   </dl>
-  <p class="rat">Rote Flächen am Boden kündigen Angriffe an. Goldene Säulen sind Sonnenaltäre: Halte dort sieben Sekunden aus und du bekommst eine zusätzliche Karte. Dazwischen warten Aufträge: beschützen, niederreißen, geleiten, jagen. Der Lohn ist ein Relikt, das den ganzen Lauf wirkt.</p>
+  <p class="rat">Rote Flächen am Boden kündigen Angriffe an. Goldene Säulen sind Sonnenaltäre: Halte dort sieben Sekunden aus und du bekommst eine zusätzliche Karte. Dazwischen warten Aufträge: beschützen, niederreißen, geleiten, jagen. Der Lohn ist ein Relikt, das den ganzen Lauf wirkt. Hol dir Sternschnuppen, bevor sie verglühen: Sie geben dir kurz eine Sternenkraft.</p>
   <nav class="fuss"><button class="zurueck">Zurück</button></nav>
 </section>
 
@@ -141,6 +148,7 @@
 </section>
 
 <section id="ende" class="schirm schleier"><header><h2></h2><p></p></header><div class="bilanz"></div><nav class="fuss"><button id="heim">Zum Titel</button><button id="zumraum" hidden>Zum Raum</button><button id="nochmal" class="haupt">Noch einmal</button><button id="naechstes" class="haupt" hidden>Nächstes Level</button></nav></section>
+<div id="erfolg" role="status"></div>
 <div id="blende"></div>
 <script type="module" src="js/main.js"></script>
 </body>

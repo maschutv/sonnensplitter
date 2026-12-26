@@ -41,6 +41,14 @@ Jeder Held hat eigene Fähigkeiten und einen eigenen Fertigkeitenbaum. Bei jedem
 
 Mitten im Lauf warten Aufträge: Beschütze einen Sonnenkeim, reiße Nachtpfähle nieder, bring ein Irrlicht heim oder fang den Schatzdieb. Dafür wählst du eines von zwölf Relikten, zum Beispiel ein Schild, das Treffer abfängt, oder einen kleinen Stern, der für dich schießt.
 
+## Sternschnuppen und Erfolge
+
+| Der Wegweiser führt zum Ziel | Sternenkraft: Sonnenriese |
+|---|---|
+| ![Wegweiser](docs/bilder/wegweiser.jpg) | ![Sonnenriese](docs/bilder/sonnenriese.jpg) |
+
+Ab und zu fällt eine Sternschnuppe. Fang sie, und du wirst kurz zum Riesen, hältst die Zeit an, lässt Sterne regnen oder schlägst Sonnenstaub aus den Gegnern. Alphawesen haben eigene Eigenarten, und 16 Erfolge bringen Sonnenstaub für alle Helden.
+
 ## Sechs Spielarten
 - **Level:** neun Level, jedes schwerer als das davor und mit eigenen Gegnern
 - **Die Reise:** alle drei Welten am Stück

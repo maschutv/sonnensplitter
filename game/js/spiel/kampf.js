@@ -5,7 +5,8 @@
 
 import { rnd, TAU, clamp } from '../core/util.js';
 import { GEGNER } from '../daten/gegner.js';
-import { schiebeHeraus, flussMitte, FLUSS_BREITE } from './gelaende.js';
+import { schiebeHeraus, flussMitte, FLUSS_BREITE, RADIUS } from './gelaende.js';
+import { hatKraft } from '../daten/kraefte.js';
 import { als } from './spieler.js';
 import { faengtAb, stehtAuf, stichtZurueck } from './relikte.js';
 
@@ -40,7 +41,8 @@ export function treffer(G, e, dmg, o = {}) {
   const S = G.stats, crit = !o.still && (o.festCrit || Math.random() < S.crit);
   let d = dmg * S.dmg * (G.ich.relikte.siegesrausch ? 1 + Math.min(0.4, G.rausch.n * 0.002) : 1) * (crit ? S.critDmg : 1) * (e.frost > 0 ? 1.25 : 1) * rnd(0.92, 1.08);
   if (GEGNER[e.typ]?.schild && imSchild(G, e, o)) { d *= 0.25; o = { ...o, farbe: '#a8b4d8' }; }
-  d = Math.max(1, d);
+  if (e.schirm > 0) { d *= 0.12; o = { ...o, farbe: '#5ab8ff' }; }
+  d = Math.max(1, hatKraft(G.ich, 'gold') ? d * 1.35 : d);
   e.hp -= d;
   e.blitz = 1;
   const echt = Math.min(d, d + Math.min(0, e.hp)); // was über den Tod hinausgeht, zählt nicht
@@ -103,6 +105,16 @@ export function freierPlatz(G, x, y, r) {
   for (let i = 0; i < 24; i++) { const nass = ausDemFluss(); if (!schiebeHeraus(G.T, k) && !nass) break; }
   return k;
 }
+/** Freie Stelle `weit` Meter vom Punkt m entfernt, auf derselben Seite des Flusses. */
+export function stelle(G, m, weit, r = 1) {
+  const ufer = m.y < flussMitte(G.T, m.x) ? -1 : 1; let best = null, bd = Infinity;
+  for (let i = 0; i < 24; i++) {
+    const a = rnd(0, TAU), p = freierPlatz(G, m.x + Math.cos(a) * weit, m.y + Math.sin(a) * weit, r), zuWeit = Math.max(0, Math.hypot(p.x, p.y) - (RADIUS - 6));
+    const fehler = zuWeit * 5 + (Math.sign(p.y - flussMitte(G.T, p.x)) === ufer ? 0 : 20) + Math.abs(Math.hypot(p.x - m.x, p.y - m.y) - weit);
+    if (fehler < bd) { bd = fehler; best = p; if (fehler < 1) break; }
+  }
+  return best;
+}
 export function legeTruhe(G, x, y) {
   const k = freierPlatz(G, x, y, 0.9);
   G.beute.push({ art: 'truhe', x: k.x, y: k.y, vx: 0, vy: 0, t: 0 });
@@ -117,6 +129,7 @@ function beute(G, e) {
     if (G.beute.length > 420) { const b = G.beute[(Math.random() * G.beute.length) | 0]; if (b.art === 'xp') { b.wert += w; continue; } }
     G.beute.push({ art: 'xp', wert: w, x: e.x, y: e.y, vx: rnd(-2.5, 2.5), vy: rnd(-2.5, 2.5), t: 0 });
   }
+  if (hatKraft(G.ich, 'gold') && Math.random() < 0.35) G.beute.push({ art: 'muenze', wert: 1, x: e.x, y: e.y, vx: rnd(-3, 3), vy: rnd(-3, 3), t: 0, zieht: 0.01 });
   const z = Math.random();
   if (z < 0.006) G.beute.push({ art: 'herz', x: e.x, y: e.y, vx: 0, vy: 0, t: 0 });
   else if (z < 0.0075) G.beute.push({ art: 'magnet', x: e.x, y: e.y, vx: 0, vy: 0, t: 0 });
@@ -126,7 +139,7 @@ function beute(G, e) {
 // ------------------------------------------------------------------ Schaden am Helden
 export function verletze(G, dmg, x, y, p = G.p) {
   const { held, stats } = p.von;
-  if (p.schutz > 0 || p.roll > 0 || p.hp <= 0 || G.ergebnis || faengtAb(G, p)) return false;
+  if (p.von.waehlt || p.schutz > 0 || p.roll > 0 || p.hp <= 0 || G.ergebnis || faengtAb(G, p)) return false;
   let d = dmg * G.schwer.dmg * (p.von.relikte.sonnenpanzer ? 0.8 : 1) * (p.rAktiv > 0 && held.id === 'bram' ? 0.5 : 1);
   d = Math.max(1, d - stats.armor);
   p.hp -= d;
@@ -138,7 +151,7 @@ export function verletze(G, dmg, x, y, p = G.p) {
   emit(G, 'autsch', { x: p.x, y: p.y, d, nr: p.von.nr });
   als(G, p.von, () => stichtZurueck(G, p));
   if (p.hp <= 0 && !stehtAuf(G, p)) {
-    Object.assign(p, { hp: 0, rAktiv: 0, roll: 0, sprung: null, hoch: 0, angriff: null, unten: true, rettung: 0 });
+    Object.assign(p, { hp: 0, rAktiv: 0, roll: 0, sprung: null, hoch: 0, angriff: null, unten: true, rettung: 0 }); p.von.kraft = null;
     G.zeitlupe = 0.25;
     emit(G, 'gefallen', { x: p.x, y: p.y, nr: p.von.nr });
     if (G.spieler.every((s) => s.p.hp <= 0)) G.ergebnis = 'gefallen';

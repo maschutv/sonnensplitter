@@ -1,6 +1,6 @@
 // Ein Gast in einer Online-Runde: schickt Eingaben und Wünsche, zeigt, was der Gastgeber schickt.
 //
-// tu, von der Oberfläche: { raum(), beginne(G) -> Promise, los(), wahl(s, hand), wahlFertig(), wartet(nrn), weiter(),
+// tu, von der Oberfläche: { raum(), beginne(G) -> Promise, los(), wahl(s, hand), wahlFertig(), wartet(nrn, steht),
 //   pause(nr | null), abschnitt() -> Promise, ausbau(), verlassen(name), ende(sieg, abgebrochen), getrennt(grund) }
 
 import { Spiegel } from './spiegel.js';
@@ -11,7 +11,7 @@ const UNSINN_MAX = 20;
 export class Gast {
   /** ich: { name, held, gekauft } */
   constructor(ich, tu, neueLeitung) {
-    this.ich = ich; this.tu = tu; this.zustand = 'sucht'; this.sitze = []; this.du = 0; this.modus = null; this.spiegel = null; this.unsinn = 0; // 'sucht' | 'raum' | 'laedt' | 'spiel' | 'wahl' | 'pause' | 'ende'
+    this.ich = ich; this.tu = tu; this.zustand = 'sucht'; this.sitze = []; this.du = 0; this.modus = null; this.spiegel = null; this.steht = false; this.unsinn = 0; // 'sucht' | 'raum' | 'laedt' | 'spiel' | 'pause' | 'ende'
     this.leitung = neueLeitung('gast', { offen: () => this.leitung.sende({ t: 'hallo', fassung: FASSUNG, ...this.ich }), json: (o) => this.json(o), fest: (b) => this.bytes(b), flink: (b) => this.bytes(b), weg: (grund) => this.trenne(grund) });
   }
   get G() { return this.spiegel?.G ?? null; }
@@ -41,12 +41,11 @@ export class Gast {
     if (!G) return this.verstoss();
     switch (o.t) {
       case 'abschnitt': if (o.lauf !== this.spiegel.lauf.nr || o.nr !== G.abschnitt + 1) return this.verstoss(); this.spiegel.naechsterAbschnitt(); return this.lade(() => this.tu.abschnitt());
-      case 'los': if (this.zustand !== 'laedt') return; this.zustand = 'spiel'; this.spiegel.weiter(); return this.tu.los();
+      case 'los': if (this.zustand !== 'laedt') return; this.zustand = 'spiel'; this.steht = false; this.spiegel.weiter(); return this.tu.los();
       case 'ausbau': this.spiegel.ausbau(o); if (o.nr === this.du) this.tu.ausbau(); return;
-      case 'hand': { this.zustand = 'wahl'; const s = G.spieler[this.du]; s.p.stufe = Math.max(s.p.stufe, o.stufe); s.neuMischen = o.neuMischen; return this.tu.wahl(s, { ...o, id: o.hand }); }
-      case 'fertig': return this.tu.wahlFertig();
-      case 'wartet': this.zustand = 'wahl'; return this.tu.wartet(o.nrn.filter((n) => n < G.spieler.length));
-      case 'weiter': this.zustand = 'spiel'; this.spiegel.weiter(); return this.tu.weiter(false);
+      case 'hand': { const s = G.spieler[this.du]; s.p.stufe = Math.max(s.p.stufe, o.stufe); s.neuMischen = o.neuMischen; return this.tu.wahl(s, { ...o, id: o.hand }); }
+      case 'fertig': this.spiegel.kehreZurueck(); return this.tu.wahlFertig();
+      case 'wartet': for (const s of G.spieler) s.waehlt = o.nrn.includes(s.nr); if (this.steht && !o.steht) this.spiegel.weiter(); this.steht = o.steht; return this.tu.wartet(o.nrn.filter((n) => n < G.spieler.length), o.steht);
       case 'pause': this.zustand = o.von === null ? 'spiel' : 'pause'; if (o.von === null) this.spiegel.weiter(); return this.tu.pause(o.von);
       case 'verlaesst': { const s = G.spieler[o.nr]; if (!s || o.nr === this.du) return this.verstoss(); s.weg = true; return this.tu.verlassen(s.name); }
       case 'ende': { this.zustand = 'ende'; const w = this.spiegel.staende.at(-1); if (w) Object.assign(G, { zeit: w.zeit, kills: w.kills, staub: w.staub, welle: w.welle }); G.quellen = o.quellen; G.schaden = o.schaden.reduce((a, b) => a + b, 0); G.spieler.forEach((s, i) => { s.schaden = o.schaden[i] ?? 0; }); G.rausch.best = o.rausch; return this.tu.ende(o.sieg, o.abgebrochen); }
@@ -65,11 +64,12 @@ export class Gast {
     if (this.spiegel === spiegel && this.zustand === 'laedt') this.leitung.sende({ t: 'geladen', lauf: spiegel.lauf.nr, abschnitt: spiegel.lauf.abschnitt });
   }
 
+  /** Läuft auch während der eigenen Kartenwahl weiter, damit das Bild danach sofort stimmt. */
   schritt(dt, ein) {
-    if (this.zustand !== 'spiel') return;
+    if (this.zustand !== 'spiel' || this.steht) return;
     this.spiegel.schritt(dt, ein); const b = this.spiegel.eingabe(dt, ein); if (b) this.leitung.sendeFlink(b);
   }
-  aktion(name, ein) { if (this.zustand === 'spiel') this.spiegel.aktion(name, ein); }
+  aktion(name, ein) { if (this.zustand === 'spiel' && !this.steht && !this.G.ich.waehlt) this.spiegel.aktion(name, ein); }
   get ereignisse() { return this.G.ev; }
 
   // ---------------------------------------------------------------- Wünsche

@@ -3,24 +3,24 @@
 // Gäste liefern nur Eingaben und Wünsche (Karte, Pause). Alles davon ist geprüft (nachrichten.js, abbild.js), und was
 // daraus wird, entscheidet allein dieser Rechner.
 //
-// tu, von der Oberfläche: { raum(), beginne(G) -> Promise, los(), wahl(s, hand), wahlFertig(), wartet(nrn), weiter(),
+// tu, von der Oberfläche: { raum(), beginne(G) -> Promise, los(), wahl(s, hand), wahlFertig(), wartet(nrn, steht),
 //   pause(nr | null), abschnitt() -> Promise, ausbau(), verlassen(name), ende(sieg, abgebrochen) }
 
 import { createGame, update, naechsteWelt, verlasse } from '../spiel/spiel.js';
-import { Austeilung, offeneKarten } from '../spiel/austeilung.js';
+import { Austeilung, kehreZurueck, offeneKarten } from '../spiel/austeilung.js';
 import { rolle, wirkeQ, wirkeR } from '../spiel/held.js';
 import { als } from '../spiel/spieler.js';
 import { Beutebuch, TAKT, betrifft, liesEingabe, nummeriere, schreibeEreignisse, schreibeListen, schreibePunkte, schreibeWelt } from './abbild.js';
 import { FASSUNG, SITZE, liesVomGast } from './nachrichten.js';
 
 const STILL = { x: 0, y: 0 }, STUMM_S = 0.6, GEDULD_S = 0.15; // so lange gilt die letzte Eingabe eines verstummten Gastes; so lange darf ein Tastendruck auf seine Ausführung warten
-const HALLO_MS = 10000, LADEN_MS = 12000, WAHL_S = 25, JE_STARTKARTE_S = 5, UNSINN_MAX = 20;
+const HALLO_MS = 10000, LADEN_MS = 12000, WAHL_S = 25, JE_STARTKARTE_S = 5, KARTE_S = 8, UNSINN_MAX = 20;
 const NACHLAUF = { gefallen: 1.9, welt: 0.5, sieg: 2.2 };
 
 export class Gastgeber {
   /** ich: { name, held, gekauft } */
   constructor(ich, modus, tu, neueLeitung) {
-    this.tu = tu; this.neueLeitung = neueLeitung; this.modus = modus; this.sitze = [{ ...ich, leitung: null }]; this.zustand = 'raum'; // 'raum' | 'laedt' | 'spiel' | 'wahl' | 'pause' | 'ende'
+    this.tu = tu; this.neueLeitung = neueLeitung; this.modus = modus; this.sitze = [{ ...ich, leitung: null }]; this.zustand = 'raum'; // 'raum' | 'laedt' | 'spiel' | 'pause' | 'ende'
     this.einladung = null; this.G = null; this.laufNr = (Math.random() * 256) | 0; this.jetzt = 0; this.kennung = { n: 0 };
   }
 
@@ -61,7 +61,7 @@ export class Gastgeber {
     const nr = this.sitze.indexOf(e); if (nr < 1 || e.weg) return;
     if (this.zustand === 'raum' || this.zustand === 'ende') { this.sitze.splice(nr, 1); if (this.zustand === 'raum') this.meldeRaum(); this.tu.verlassen(e.name); return; }
     e.weg = true; const s = this.G.spieler[nr]; verlasse(this.G, s); this.anAlle({ t: 'verlaesst', nr }); this.tu.verlassen(e.name);
-    this.austeilung?.raus(s); if (this.zustand === 'pause' && this.pauseVon === nr) this.pause(null); if (this.zustand === 'laedt') this.pruefeGeladen();
+    this.austeilung?.raus(s); this.fristen.delete(nr); if (this.zustand === 'pause' && this.pauseVon === nr) this.pause(null); if (this.zustand === 'laedt') this.pruefeGeladen();
   }
   verstoss(e) { if (++e.unsinn > UNSINN_MAX || !e.name) this.verloren(e); }
 
@@ -75,7 +75,7 @@ export class Gastgeber {
     else if (o.t === 'held') { if (this.zustand === 'raum') { Object.assign(e, { held: o.held, gekauft: o.gekauft }); this.meldeRaum(); } }
     else if (o.t === 'geladen') { if (this.zustand === 'laedt' && o.lauf === this.laufNr && o.abschnitt === this.G.abschnitt) { e.geladen = true; this.pruefeGeladen(); } }
     else if (o.t === 'pause') { if (o.an) this.pause(nr); else if (this.pauseVon === nr) this.pause(null); }
-    else if (this.zustand === 'wahl') { if (o.t === 'karte') this.austeilung.nimm(s, o.i, o.hand); else if (o.t === 'mische') this.austeilung.mische(s, o.hand); else if (o.t === 'auslosen') this.austeilung.auslosen(s, o.hand); }
+    else if (this.zustand === 'spiel' || this.zustand === 'pause') { if (o.t === 'karte') this.austeilung.nimm(s, o.i, o.hand); else if (o.t === 'mische') this.austeilung.mische(s, o.hand); else if (o.t === 'auslosen') this.austeilung.auslosen(s, o.hand); }
   }
 
   eingabe(e, bytes) {
@@ -92,6 +92,7 @@ export class Gastgeber {
     this.verwirf(); this.sitze = this.sitze.filter((s) => !s.weg); this.laufNr = (this.laufNr + 1) % 256;
     const seed = (Math.random() * 1e9) | 0, spieler = this.sitze.map(({ name, held, gekauft }) => ({ name, held, gekauft }));
     this.G = createGame(spieler.map((s) => s.held), this.sitze[0].gekauft, seed, this.modus, { spieler });
+    this.austeilung = this.neueAusteilung();
     this.sitze.forEach((s, du) => s.leitung?.sende({ t: 'start', lauf: this.laufNr, seed, modus: this.modus, spieler, du }));
     await this.baueAuf(() => this.tu.beginne(this.G));
   }
@@ -111,16 +112,16 @@ export class Gastgeber {
 
   /** Einmal je Bild, auch in Pausen (für Fristen). eingabe: die des Gastgebers. */
   schritt(dt, eingabe) {
-    this.jetzt += dt; if (this.zustand === 'wahl') this.pruefeFristen(dt);
+    this.jetzt += dt; if (this.zustand === 'spiel' || this.zustand === 'pause') this.pruefeFristen(dt);
     if (this.zustand !== 'spiel') return;
+    const stand = this.steht; this.pruefeWahl(); if (this.steht) { if (!stand) { this.sendeIn = 0; this.sende(0); } return; } // letzter Stand vor dem Stillstand
     const { G } = this, eingaben = this.sitze.map((s, i) => (i === 0 ? eingabe : this.vonGast(s, G.spieler[i])));
     update(G, dt, eingaben); this.sende(dt);
     if (G.ergebnis) { if ((this.nachlauf += dt) >= NACHLAUF[G.ergebnis]) { if (G.ergebnis === 'welt') this.weiterZiehen(); else this.beende(G.ergebnis === 'sieg'); } }
-    else if (G.spieler.some(offeneKarten) && G.spieler.every(({ p }) => p.roll <= 0 && !p.sprung)) this.oeffneWahl();
   }
   /** Wendet Tastendrücke eines Gastes an und liefert seine Laufrichtung. */
   vonGast(e, s) {
-    if (e.weg || !e.ein) return STILL;
+    if (e.weg || !e.ein) return STILL; if (s.waehlt) { e.druck.clear(); return STILL; }
     for (const [k, { ein, bis }] of e.druck) als(this.G, s, () => {
       const { p } = s; p.zielX = ein.zielX; p.zielY = ein.zielY;
       if ((k === 'rolle' ? rolle(this.G, ein) : k === 'q' ? wirkeQ(this.G, ein) : wirkeR(this.G)) || this.jetzt >= bis) e.druck.delete(k); // noch mitten im letzten Sprung: gleich noch einmal
@@ -128,7 +129,7 @@ export class Gastgeber {
     return this.jetzt - e.seit > STUMM_S ? { ...e.ein, x: 0, y: 0 } : e.ein;
   }
   /** Tastendruck des Gastgebers selbst. */
-  aktion(name, ein) { const s = this.G.spieler[0]; if (this.zustand !== 'spiel' || s.p.hp <= 0) return; als(this.G, s, () => { if (name === 'rolle') rolle(this.G, ein); else if (name === 'q') wirkeQ(this.G, ein); else wirkeR(this.G); }); }
+  aktion(name, ein) { const s = this.G.spieler[0]; if (this.zustand !== 'spiel' || s.waehlt || s.p.hp <= 0) return; als(this.G, s, () => { if (name === 'rolle') rolle(this.G, ein); else if (name === 'q') wirkeQ(this.G, ein); else wirkeR(this.G); }); }
 
   sende(dt) {
     const { G } = this; for (const e of G.ev) if (e.t !== 'welt') this.merk.push({ e, zeit: G.zeit });
@@ -146,28 +147,31 @@ export class Gastgeber {
   get ereignisse() { return this.G.ev.filter((e) => betrifft(e, this.G.spieler[0])); }
 
   // ---------------------------------------------------------------- Kartenwahl
-  oeffneWahl() {
-    const { G } = this; this.zustand = 'wahl'; this.fristen = new Map();
-    const start = G.spieler.some((s) => !s.weg && s.startkarten > 0), dran = () => [...this.austeilung?.haende.keys() ?? []];
-    this.anAlle({ t: 'wartet', nrn: G.spieler.filter((s) => !s.weg).map((s) => s.nr) });
-    const melde = () => { const nrn = dran(); this.anAlle({ t: 'wartet', nrn }); this.tu.wartet(nrn); }; let fertig = false;
-    const tu = {
+  // Jeder wählt für sich: Seine Figur steht so lange geschützt da, die anderen spielen weiter. Nur wenn niemand mehr
+  // spielen könnte oder alle ihre Ausrüstung vor dem Aufbruch wählen, steht die Welt still (`steht`).
+  neueAusteilung() {
+    this.fristen = new Map(); this.steht = false; this.gemeldet = '';
+    return new Austeilung(this.G, {
       zeige: (s, hand) => {
-        if (!this.fristen.has(s.nr)) this.fristen.set(s.nr, WAHL_S + hand.startkarten * JE_STARTKARTE_S); const rest = this.fristen.get(s.nr);
+        const rest = Math.max(this.fristen.get(s.nr) ?? WAHL_S + hand.startkarten * JE_STARTKARTE_S, KARTE_S); this.fristen.set(s.nr, rest);
         if (s.nr === 0) this.tu.wahl(s, { ...hand, rest }); else this.sitze[s.nr].leitung.sende({ t: 'hand', hand: hand.id, art: hand.art, angebote: hand.angebote, startkarten: hand.startkarten, stufe: Math.max(0, hand.stufe), neuMischen: hand.neuMischen, rest });
       },
       genommen: (s) => { this.anAlle({ t: 'ausbau', nr: s.nr, faehigkeiten: s.faehigkeiten, wege: s.wege, passive: s.passive, evo: s.evo, relikte: s.relikte }); if (s.nr === 0) this.tu.ausbau(); },
-      fertig: (s) => { if (s.nr === 0) this.tu.wahlFertig(); else this.sitze[s.nr].leitung.sende({ t: 'fertig' }); melde(); },
-      alle: () => { fertig = true; if (this.austeilung) this.schliesseWahl(start); },
-    };
-    this.austeilung = null; const a = new Austeilung(G, tu); this.austeilung = a; if (fertig) this.schliesseWahl(start); else melde();
+      fertig: (s) => { this.fristen.delete(s.nr); kehreZurueck(this.G, s); if (s.nr === 0) this.tu.wahlFertig(); else this.sitze[s.nr].leitung.sende({ t: 'fertig' }); },
+      alle() {},
+    }, []);
   }
+  /** Öffnet fällige Hände und sagt allen, wer gerade wählt. */
+  pruefeWahl() {
+    const { G, austeilung: a } = this;
+    if (!G.ergebnis) for (const s of G.spieler) if (!s.waehlt && offeneKarten(s) && s.p.roll <= 0 && !s.p.sprung) a.dazu(s);
+    const lebend = G.spieler.filter((s) => s.p.hp > 0); this.steht = !G.ergebnis && a.haende.size > 0 && (lebend.every((s) => s.waehlt) || [...a.haende.values()].some((h) => h.art === 'start'));
+    const nrn = [...a.haende.keys()], neu = `${this.steht} ${nrn}`; if (neu === this.gemeldet) return;
+    this.gemeldet = neu; this.anAlle({ t: 'wartet', nrn, steht: this.steht }); this.tu.wartet(nrn, this.steht);
+  }
+  /** Wer zu lange braucht, bekommt zufällige Karten. */
   pruefeFristen(dt) {
-    for (const [nr, rest] of this.fristen) { this.fristen.set(nr, rest - dt); if (rest - dt > 0) continue; const s = this.G.spieler[nr]; for (let i = 0; i < 60 && this.austeilung?.hand(s); i++) this.austeilung.auslosen(s); }
-  }
-  schliesseWahl(start) {
-    this.austeilung = null; for (const s of this.G.spieler) s.p.schutz = Math.max(s.p.schutz, 0.6);
-    this.zustand = 'spiel'; this.anAlle({ t: 'weiter' }); this.tu.weiter(start);
+    for (const [nr, rest] of [...this.fristen]) { this.fristen.set(nr, rest - dt); if (rest - dt > 0) continue; const s = this.G.spieler[nr]; for (let i = 0; i < 60 && this.austeilung.hand(s); i++) this.austeilung.auslosen(s); }
   }
 
   // ---------------------------------------------------------------- Pause und Ende
@@ -177,7 +181,7 @@ export class Gastgeber {
     this.anAlle({ t: 'pause', von: nr }); this.tu.pause(nr);
   }
   beende(sieg, abgebrochen = false) {
-    if (this.zustand === 'ende' || !this.G) return; const { G } = this; this.zustand = 'ende'; this.austeilung = null; if (abgebrochen) G.ergebnis = 'gefallen';
+    if (this.zustand === 'ende' || !this.G) return; const { G } = this; this.zustand = 'ende'; this.fristen.clear(); if (abgebrochen) G.ergebnis = 'gefallen';
     if (abgebrochen) this.sende(1); // letzter Stand, damit die Bilanz der Gäste stimmt
     this.anAlle({ t: 'ende', sieg, abgebrochen, quellen: G.quellen, schaden: G.spieler.map((s) => s.schaden), rausch: G.rausch.best, stufe: G.p.stufe }); this.tu.ende(sieg, abgebrochen);
   }

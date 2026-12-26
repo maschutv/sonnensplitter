@@ -9,6 +9,9 @@ import { betrifft, liesPaket, schreibeEreignisse } from '../game/js/netz/abbild.
 import { gibAlles } from '../game/js/spiel/spiel.js';
 import { als } from '../game/js/spiel/spieler.js';
 import { rufeBoss } from '../game/js/spiel/bosse.js';
+import { neuerGegner } from '../game/js/spiel/schwarm.js';
+import { gibKraft } from '../game/js/spiel/sterne.js';
+import { neuesAlpha } from '../game/js/spiel/alphas.js';
 import { FASSUNG } from '../game/js/netz/nachrichten.js';
 import { steuere } from './robo.mjs';
 
@@ -31,7 +34,7 @@ class Netz {
 }
 
 const nichts = () => {};
-function oberflaeche(mehr = {}) { return { log: [], raum: nichts, beginne: async () => {}, los: nichts, wahl: nichts, wahlFertig: nichts, wartet: nichts, weiter: nichts, pause: nichts, abschnitt: async () => {}, ausbau: nichts, verlassen: nichts, ende: nichts, getrennt: nichts, ...mehr }; }
+function oberflaeche(mehr = {}) { return { log: [], raum: nichts, beginne: async () => {}, los: nichts, wahl: nichts, wahlFertig: nichts, wartet: nichts, pause: nichts, abschnitt: async () => {}, ausbau: nichts, verlassen: nichts, ende: nichts, getrennt: nichts, ...mehr }; }
 
 async function runde(netz, helden, modus = { art: 'level', nr: 0 }) {
   const ende = {}, ich = (held, i) => ({ name: `S${i}`, held, gekauft: i ? { kraft: 2 } : {} });
@@ -71,11 +74,11 @@ const LEITUNGEN = { 'gute Leitung': { weg: 0.015, schwankung: 0.005, verlust: 0 
 for (const [name, o] of Object.entries(LEITUNGEN)) test(`Gast sieht dasselbe Spiel: ${name}`, async () => {
   const netz = new Netz(o), r = await runde(netz, ['bram', 'liss', 'tikk']); await r.host.starte(); let maxSprung = 0, spruenge = 0, fehler = [], gegnerweg = [], vorher = new Map();
   await laufe(r, netz, 40, (t) => {
-    if (r.host.zustand !== 'spiel') { vorher.clear(); return; }
+    if (r.host.zustand !== 'spiel' || r.host.steht) { vorher.clear(); return; }
     for (const s of r.host.G.spieler) if (s.p.hp > 0) s.p.hp = Math.max(s.p.hp, s.stats.hp * 0.5); // Überleben ist hier nicht die Frage
     if (t < 3) return;
     for (const g of r.gaeste) {
-      if (g.zustand !== 'spiel') { vorher.delete(g); continue; } const p = g.G.p, h = r.host.G.spieler[g.du].p, v = vorher.get(g);
+      if (g.zustand !== 'spiel' || g.G.ich.waehlt || r.host.G.spieler[g.du].waehlt) { vorher.delete(g); continue; } const p = g.G.p, h = r.host.G.spieler[g.du].p, v = vorher.get(g);
       fehler.push(Math.hypot(p.x - h.x, p.y - h.y)); if (p.rAktiv > 0) g.ult = t; if (v && !(t - g.ult < 0.6)) { const w = Math.hypot(p.x - v.x, p.y - v.y); maxSprung = Math.max(maxSprung, w); if (w > 2) spruenge++; } vorher.set(g, { x: p.x, y: p.y });
       if (Math.random() < 0.02) { const da = new Map(r.host.G.gegner.map((e) => [e.nid, e])); for (const e of g.G.gegner) { const w = da.get(e.nid); if (w) gegnerweg.push(Math.hypot(w.x - e.x, w.y - e.y)); } }
     }
@@ -87,13 +90,15 @@ for (const [name, o] of Object.entries(LEITUNGEN)) test(`Gast sieht dasselbe Spi
 });
 
 test('Alle Ereignisse und Dinge aller Helden lassen sich übertragen', async () => {
-  const netz = new Netz({ weg: 0.01, schwankung: 0 }), r = await runde(netz, ['bram', 'liss', 'oona', 'tikk'], { art: 'reise' }); await r.host.starte(); await laufe(r, netz, 0.5);
+  const netz = new Netz({ weg: 0.01, schwankung: 0 }), r = await runde(netz, ['bram', 'liss', 'oona', 'tikk'], { art: 'reise' }); await r.host.starte(); await laufe(r, netz, 0.5); const gesehen = { kraft: new Set(), alpha: new Set(), stern: 0 };
   for (const evo of ['a', 'b']) for (let welt = 0; welt < 3; welt++) {
     const { G } = r.host; for (const s of G.spieler) { als(G, s, () => gibAlles(G, 5, true, evo)); s.p.ult = 100; } rufeBoss(G, ['grimmwurz', 'schlackmaul', 'vesper'][welt]);
-    await laufe(r, netz, 14, () => { for (const s of G.spieler) { s.p.hp = Math.max(s.p.hp, 60); if (Math.random() < 0.01) s.p.ult = 100; } });
+    for (const [i, s] of G.spieler.entries()) als(G, s, () => gibKraft(G, i + 1)); for (let a = 1; a < 6; a++) Object.assign(neuesAlpha(G, 'brocken', G.p.x + a, G.p.y + 3, a), { hp: 1e7, maxHp: 1e7 }); G.sternTakt = 0.5;
+    await laufe(r, netz, 14, () => { for (const s of G.spieler) { s.p.hp = Math.max(s.p.hp, 60); if (Math.random() < 0.01) s.p.ult = 100; } for (const { G: g } of r.gaeste) { for (const s of g.spieler) if (s.kraft) gesehen.kraft.add(s.kraft.art); for (const e of g.gegner) if (e.alpha) gesehen.alpha.add(e.alpha); gesehen.stern += g.beute.some((b) => b.art === 'stern'); } });
     for (const g of r.gaeste) { assert.equal(g.unsinn, 0); if (g.zustand === 'spiel') assert.ok(g.G.gegner.length + g.G.punkte.length > 0 || r.host.G.gegner.length === 0, `Welt ${welt}: ${r.host.G.gegner.length} Gegner beim Gastgeber, keine beim Gast`); }
     if (G.boss) G.boss.hp = 0, G.boss.dead = true; await laufe(r, netz, 1);
   }
+  assert.equal(gesehen.kraft.size, 4); assert.equal(gesehen.alpha.size, 5); assert.ok(gesehen.stern > 0);
 });
 
 test('Jemand geht: die anderen spielen weiter; der Gastgeber geht: alle sind getrennt', async () => {
@@ -112,8 +117,28 @@ test('Pause hält für alle an; weiter darf nur, wer angehalten hat, oder der Ga
 });
 
 test('Wer nicht wählt, bekommt nach der Frist zufällige Karten', async () => {
-  const netz = new Netz({}), r = await runde(netz, ['bram', 'liss'], { art: 'level', nr: 1 }); r.gaeste[0].tu.wahl = nichts; await r.host.starte(); await laufe(r, netz, 5); assert.equal(r.host.zustand, 'wahl');
+  const netz = new Netz({}), r = await runde(netz, ['bram', 'liss'], { art: 'level', nr: 1 }); r.gaeste[0].tu.wahl = nichts; await r.host.starte(); await laufe(r, netz, 5); assert.ok(r.host.steht, 'vor dem Aufbruch warten alle');
   await laufe(r, netz, 62); assert.ok(Object.keys(r.host.G.spieler[1].faehigkeiten).length > 3); assert.ok(r.host.G.zeit > 0.5);
+});
+
+test('Aufstieg: Nur wer wählt, steht still; die anderen spielen weiter', async () => {
+  const netz = new Netz({}), r = await runde(netz, ['bram', 'liss', 'oona'], { art: 'level', nr: 0 }), [a, b] = r.gaeste, { host } = r; await host.starte(); await laufe(r, netz, 6); assert.ok(!host.steht);
+  const { G } = host, s = G.spieler[1], haende = []; const waehle = a.tu.wahl; a.tu.wahl = (_s, h) => haende.push(h); G.beute = []; G.xp = 0; s.segenOffen++; await laufe(r, netz, 0.5);
+  assert.equal(haende.length, 1); assert.ok(s.waehlt); assert.ok(!host.steht); assert.ok(b.G.spieler[1].waehlt, 'die anderen sehen, wer wählt'); assert.ok(!b.steht);
+  // Gegner lassen den Wählenden in Ruhe, und Tasten bewirken nichts
+  const zeit = G.zeit, ort = { x: s.p.x, y: s.p.y }, hp = s.p.hp; s.p.schutz = 0; const e = neuerGegner(G, 'tintling', s.p.x + 1, s.p.y); let ziel = 0; a.aktion('rolle', { x: 1, y: 0 });
+  await laufe(r, netz, 3, () => { for (const q of G.spieler) if (q !== s) q.p.hp = q.stats.hp; if (!e.dead && e.ziel === s.p) ziel++; }); assert.ok(G.zeit > zeit + 2.5); assert.deepEqual({ x: s.p.x, y: s.p.y }, ort); assert.equal(s.p.hp, hp); assert.equal(ziel, 0);
+  // Auch in einer Pause der anderen darf er zu Ende wählen und kehrt danach geschützt zurück
+  b.pause(true); await laufe(r, netz, 0.3); a.karte(haende[0], 0); a.tu.wahl = waehle; await laufe(r, netz, 0.3); assert.equal(host.zustand, 'pause'); assert.ok(!s.waehlt); assert.ok(s.p.schutz > 1); b.pause(false); await laufe(r, netz, 0.5); assert.equal(a.zustand, 'spiel');
+  await laufe(r, netz, 1); assert.ok(Math.hypot(a.G.p.x - s.p.x, a.G.p.y - s.p.y) < 2.5);
+});
+
+test('Wählen alle zugleich, steht die Welt; wer fertig ist, spielt sofort weiter', async () => {
+  const netz = new Netz({}), r = await runde(netz, ['bram', 'liss'], { art: 'level', nr: 0 }), [a] = r.gaeste, { host } = r; await host.starte(); await laufe(r, netz, 6); const { G } = host; let hand = null; const meine = [];
+  a.tu.wahl = (_s, h) => { hand = h; }; host.tu.wahl = (_s, h) => meine.push(h); G.beute = []; for (const s of G.spieler) s.segenOffen++; await laufe(r, netz, 0.6); assert.ok(host.steht && a.steht); const zeit = G.zeit; await laufe(r, netz, 1); assert.equal(G.zeit, zeit);
+  a.karte(hand, 0); await laufe(r, netz, 0.5); assert.ok(!host.steht && !a.steht); assert.ok(G.zeit > zeit); assert.ok(G.spieler[0].waehlt && !G.spieler[1].waehlt);
+  G.portal = { x: G.spieler[1].p.x, y: G.spieler[1].p.y, t: 0.3 }; await laufe(r, netz, 0.5); assert.equal(G.ergebnis, null, 'das Tor wartet auf den Wählenden'); G.portal = null;
+  r.gaeste[0].leitung.ende(); await laufe(r, netz, 0.5); assert.ok(host.steht, 'allein und am Wählen'); host.austeilung.nimm(G.spieler[0], 0, meine[0].id); await laufe(r, netz, 0.3); assert.ok(!host.steht);
 });
 
 test('Volle Runde, falsche Fassung und laufendes Spiel werden abgewiesen', async () => {

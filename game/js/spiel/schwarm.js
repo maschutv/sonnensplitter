@@ -5,6 +5,7 @@ import { GEGNER, BOSSE, SCHAREN } from '../daten/gegner.js';
 import { schiebeHeraus, untergrund, RADIUS } from './gelaende.js';
 import { emit, verletze, verletzeStein, verletzeKeim, zustaende } from './kampf.js';
 import { VERHALTEN } from './verhalten.js';
+import { neuesAlpha, wirkeAlpha } from './alphas.js';
 import { naechsteFigur, anker } from './spieler.js';
 import { ablauf } from './modi.js';
 
@@ -63,8 +64,7 @@ export function wellen(G, dt) {
   if (G.stageZeit > G.naechsterElite) {
     G.naechsterElite += G.schwer.elite;
     const [x, y] = randpunkt(G, 15), arten = Object.keys(mix);
-    neuerGegner(G, arten[(Math.random() * arten.length) | 0], x, y, true);
-    emit(G, 'ansage', { text: 'Ein Alphawesen wittert dich', art: 'gefahr' });
+    neuesAlpha(G, arten[(Math.random() * arten.length) | 0], x, y);
   }
 }
 
@@ -91,7 +91,7 @@ function zielVon(G, e, dt) {
   if (e.wille === 'stein' && G.stein) return G.stein;
   if (e.wille === 'keim') { if (G.auftrag?.keim) return G.auftrag; e.wille = null; }
   if (G.spieler.length === 1) return G.spieler[0].p;
-  if (!e.ziel || e.ziel.hp <= 0 || (e.zielT -= dt) <= 0) { e.zielT = rnd(0.4, 0.8); e.ziel = naechsteFigur(G, e.x, e.y); }
+  if (!e.ziel || e.ziel.hp <= 0 || e.ziel.von.waehlt || (e.zielT -= dt) <= 0) { e.zielT = rnd(0.4, 0.8); e.ziel = naechsteFigur(G, e.x, e.y); }
   return e.ziel;
 }
 
@@ -101,6 +101,7 @@ export function bewegeGegner(G, dt) {
     zustaende(G, e, dt);
     if (e.dead) continue;
     e.auftritt = Math.min(1, e.auftritt + dt * 3);
+    if (e.alpha) wirkeAlpha(G, e, dt);
     const still = e.frost > 0;
     if (!still) e.clipT += dt * (e.langsam > 0 ? 0.6 : 1);
     if (e.boss) continue; // eigener Ablauf in bosse.js
