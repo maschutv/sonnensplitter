@@ -132,10 +132,10 @@ const ANGRIFF = {
   tikk: {
     takt: 0.21, reichweite: 9.5, dauer: 0.22, treff: 0.15,
     los(G, a, n, st) {
-      const p = G.p, m = 1 + (st >= 4 ? 1 : 0) + Math.floor(G.stats.count / 2) + (G.evo.held ? 1 : 0), dmg = 9 * STUFEN[st - 1], spr = 1 + Math.floor(st / 2) + (G.evo.held ? 3 : 0);
+      const p = G.p, m = 1 + (st >= 4 ? 1 : 0) + Math.floor(G.stats.count / 2) + (G.evo.held ? 1 : 0), dmg = 10 * STUFEN[st - 1], spr = 2 + Math.floor(st / 2) + (G.evo.held ? 3 : 0);
       for (let i = 0; i < m; i++) schuss(G, {
-        x: p.x + Math.cos(a) * 0.8, y: p.y + Math.sin(a) * 0.8, a: a + (i - (m - 1) / 2) * 0.12 + rnd(-0.045, 0.045), v: 24, dmg, r: 0.32, modell: 'splitter', farbe: '#7fe4ff', dauer: 0.48, src: 'held', kick: 2.5, s: 0.95,
-        beiTreffer: (g, s, e) => { if (Math.random() < 0.35 + st * 0.06) kette(g, e, spr, dmg * 0.6, 'held', new Set([e])); },
+        x: p.x + Math.cos(a) * 0.8, y: p.y + Math.sin(a) * 0.8, a: a + (i - (m - 1) / 2) * 0.12 + rnd(-0.045, 0.045), v: 24, dmg, r: 0.32, modell: 'splitter', farbe: '#7fe4ff', dauer: 0.48, durch: 1, src: 'held', kick: 2.5, s: 0.95,
+        beiTreffer: (g, s, e) => { if (Math.random() < 0.5 + st * 0.05) kette(g, e, spr, dmg * 0.6, 'held', new Set([e])); },
       });
       emit(G, 'muendung', { x: p.x + Math.cos(a) * 0.95, y: p.y + Math.sin(a) * 0.95, farbe: '#7fe4ff' });
     },

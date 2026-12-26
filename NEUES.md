@@ -4,6 +4,9 @@ Das Programm ist nicht signiert. Windows warnt deshalb beim ersten Start: „Wei
 
 ![Aschegrund](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/aschegrund.jpg)
 
+## Neu in 1.3.2
+- **Tikk ist stärker:** Seine Blitzbolzen durchschlagen jetzt einen Gegner und springen häufiger und weiter über. Dazu etwas mehr Leben und Rüstung
+
 ## Neu in 1.3.1
 - **Update-Knopf im Titelbild:** Unten links stehen deine Version und der Ladestand. Ein Klick sucht nach Updates oder setzt ein geladenes sofort ein
 

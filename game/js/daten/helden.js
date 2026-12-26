@@ -29,8 +29,8 @@ export const HELDEN = [
   {
     id: 'tikk', name: 'Tikk', rolle: 'Uhrwerk-Automat', farbe: '#58d8ff',
     text: 'Wird jeden Morgen aufgezogen. Niemand weiß mehr, von wem.',
-    hp: 105, speed: 6.1, armor: 1, sterne: { Wucht: 4, Tempo: 4, Zähigkeit: 3 },
-    angriff: { name: 'Spulenkanone', text: 'Schnellfeuer aus Blitzbolzen, die auf Nachbarn überspringen.' },
+    hp: 115, speed: 6.1, armor: 2, sterne: { Wucht: 4, Tempo: 4, Zähigkeit: 3 },
+    angriff: { name: 'Spulenkanone', text: 'Schnellfeuer aus Blitzbolzen, die einen Gegner durchschlagen und auf Nachbarn überspringen.' },
     q: { name: 'Magnetfalle', text: 'Zieht Gegner in einen Punkt und entlädt sich.', cd: 8 },
     r: { name: 'Überladung', text: '7 Sekunden lang schlagen ringsum Blitze ein.' },
   },
