@@ -9,7 +9,7 @@ import { BEGLEITER, nummerVon } from '../daten/begleiter.js';
 import { gibBegleiter } from './begleiter.js';
 
 /** Erfahrung bis zur nächsten Stufe. In einem Level kommt man auf etwa zwölf Stufen; mehr Kraft geben die Relikte aus Aufträgen. */
-export const xpFuer = (stufe) => Math.round(16 + stufe * 30 + stufe ** 2 * 4);
+export const xpFuer = (stufe) => Math.round(20 + stufe * 42 + stufe ** 2 * 6);
 
 /** Alle Werte aus Held, dauerhaften Käufen und Passiven. Wird nach jeder Änderung neu berechnet. */
 export function berechneWerte(held, passive, gekauft = {}) {

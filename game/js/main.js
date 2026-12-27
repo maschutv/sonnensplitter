@@ -168,6 +168,7 @@ const messung = { zeiten: [], bild(dt) { this.zeiten.push(dt * 1000); if (this.z
   try {
     buehne = new Buehne($('#spiel')); buehne.setzeQualitaet(stand.optionen.guete); bild = new Darstellung(buehne);
     await bild.lade((a) => { $('#laden .voll').style.transform = `scaleX(${a})`; });
+    bild.betrete(createGame(stand.held, {}, 11)); await buehne.waerme();
     addEventListener('resize', () => buehne.groesse(innerWidth, innerHeight)); schirme.oeffne('titel'); requestAnimationFrame(schleife);
   } catch (e) { console.error(e); $('#fehler').textContent = `Das Spiel konnte nicht starten: ${e.message}`; }
 }());

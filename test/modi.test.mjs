@@ -8,7 +8,7 @@ import { naechsteKarte, zieheAngebote, nimmAngebot } from '../game/js/spiel/aufs
 import { WACHT_WELLEN } from '../game/js/spiel/modi.js';
 import { MODI, LEVEL, REGELN, tagesprobe, heute } from '../game/js/daten/modi.js';
 import { pruefe, verbuche, levelOffen, weltOffen } from '../game/js/core/speicher.js';
-import { steuere, waehleKarten } from './robo.mjs';
+import { steuere, waehleKarten, lauf as lauf1 } from './robo.mjs';
 
 const STILL = { x: 0, y: 0 };
 const laufe = (G, sek, ein = STILL, dt = 1 / 60) => { for (let t = 0; t < sek && !G.ergebnis; t += dt) { update(G, dt, ein); G.ev.length = 0; } };
@@ -29,6 +29,13 @@ test('Spielstand: alte Stände werden übernommen, Unsinn öffnet nichts', () =>
     const s = pruefe(roh); assert.equal(s.level, 0); assert.equal(s.wahl.art, 'level'); assert.equal(s.wahl.nr, 0); assert.equal(s.wahl.welt, 0); assert.deepEqual(s.beste.level, Array(9).fill(0)); assert.equal(s.beste.tag.datum, ''); assert.ok(!weltOffen(s, 1));
   }
   const s = pruefe({ level: 99 }); assert.equal(s.level, 9); assert.deepEqual(pruefe(JSON.parse(JSON.stringify(s))), s, 'Speichern und Laden ändert nichts');
+});
+
+test('Fürstenjagd: jeder Fürst erbt Angriffe, alte Bestzeiten bleiben getrennt erhalten', () => {
+  const muster = [], { G } = lauf1('bram', { modus: { art: 'jagd' }, maxZeit: 900, proSchritt(G) { for (const s of G.spieler) { s.p.schutz = 9; } if (G.boss) { muster[G.weltIdx] = G.boss.muster; if (G.boss.zustand === 'jagt') G.boss.hp = Math.min(G.boss.hp, 1); } } });
+  assert.equal(G.ergebnis, 'sieg'); assert.deepEqual(muster.map((m) => m.length), [4, 5, 7]); assert.ok(!muster[0].includes('regen') && muster[1].includes('wurzeln') && muster[2].includes('regen'));
+  const alt = pruefe({ beste: { jagd: 196 } }); assert.equal(alt.beste.jagd, 0); assert.equal(alt.beste.jagdAlt, 196);
+  assert.ok(verbuche(alt, { art: 'jagd' }, { ...lauf, zeit: 400 }).bestwert); const neu = pruefe(JSON.parse(JSON.stringify(alt))); assert.equal(neu.beste.jagd, 400); assert.equal(neu.beste.jagdAlt, 196);
 });
 
 test('Bestwerte: nur bessere zählen', () => {

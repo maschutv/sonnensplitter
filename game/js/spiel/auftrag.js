@@ -71,10 +71,12 @@ const brauchtEi = (G) => G.spieler.some((s) => !s.weg && !s.begleiter && !s.eiOf
 function naechsteArt(G) {
   if (!G.eiKam) { G.eiKam = true; if (brauchtEi(G)) return 'ei'; }
   if (!G.auftragTopf?.length) G.auftragTopf = Object.keys(ARTEN).filter((a) => a !== 'ei' || brauchtEi(G));
-  return G.auftragTopf.splice((Math.random() * G.auftragTopf.length) | 0, 1)[0];
+  // nie zweimal hintereinander dasselbe, auch nicht das Ei nach einem misslungenen Versuch
+  const frei = G.auftragTopf.filter((a) => a !== G.letzterAuftrag), art = (frei.length ? frei : G.auftragTopf)[(Math.random() * (frei.length || 1)) | 0];
+  G.auftragTopf.splice(G.auftragTopf.indexOf(art), 1); return art;
 }
 export function starteAuftrag(G, art = naechsteArt(G)) {
-  const A = (G.auftrag = { art, x: 0, y: 0, r: 1, zx: 0, zy: 0, an: false, stand: 0, rest: AUFTRAEGE[art].dauer });
+  G.letzterAuftrag = art; const A = (G.auftrag = { art, x: 0, y: 0, r: 1, zx: 0, zy: 0, an: false, stand: 0, rest: AUFTRAEGE[art].dauer });
   ARTEN[art].beginne(G, A, anker(G));
   emit(G, 'ansage', { text: AUFTRAEGE[art].name, art: 'altar' }); emit(G, 'altar', { x: A.x, y: A.y });
 }

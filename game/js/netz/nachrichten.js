@@ -14,7 +14,7 @@ import { WELTEN } from '../daten/welten.js';
 import { saubererText, NAME_MAX } from '../core/text.js';
 
 /** Bei jeder Änderung an Nachrichten, Abbild oder Spielwerten erhöhen: Nur gleiche Fassungen spielen zusammen. */
-export const FASSUNG = 4;
+export const FASSUNG = 5;
 export const SITZE = 4;
 
 const FALSCH = Symbol('falsch');

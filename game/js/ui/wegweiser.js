@@ -5,7 +5,7 @@ import { blick } from '../spiel/spieler.js';
 import { NAH } from '../spiel/ziele.js';
 
 const SEITE = 110, OBEN = 200, UNTEN = 190, UEBER = 118; // Abstand zum Bildrand und über dem Ziel, in Pixeln
-const ECKE = [270, 430], KASTEN = [350, 300]; // rechts oben: Karte, Zähler, Rausch; Mitte oben: Auftrag und Fürst (halbe Breite, Höhe)
+const ECKE = [270, 420], KASTEN = [350, 290]; // rechts oben: Karte und Rausch; Mitte oben: Uhr und Fürst (halbe Breite, Höhe)
 const klemme = (w, a, b) => Math.max(a, Math.min(Math.max(a, b), w));
 
 export class Wegweiser {

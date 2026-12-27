@@ -16,7 +16,7 @@ import { emit, haerte, warnung, flaeche, wucht } from './kampf.js';
 import { kaempfende } from './spieler.js';
 import { rufeBoss } from './bosse.js';
 
-const NORMAL = { hp: 1, dmg: 1, boss: 1, zahl: 1, elite: 48, tempo: 1, groesse: 1, xp: 1, reife: 260 };
+const NORMAL = { hp: 1, dmg: 1, boss: 1, zahl: 1, elite: 48, tempo: 1, groesse: 1, xp: 1, reife: 260, erbe: [] };
 export const WACHT_WELLEN = 10;
 const KRISTALL_HP = 5200;
 const WELLE_DAUER = { endlos: 34, wacht: 30 };
@@ -82,7 +82,8 @@ const ABLAUF = {
   },
   jagd: {
     abschnitte: 3, altaere: false, welt: (G, i) => i,
-    betrete(G) { G.schwer.boss = [1.25, 0.95, 0.5][G.weltIdx]; G.schwer.hp = [1, 1.5, 2.2][G.weltIdx]; G.schwer.dmg = [0.9, 0.85, 0.95][G.weltIdx]; gibStartkarten(G, G.weltIdx ? 3 : 12); },
+    // erbe: Angriffe der schon Gefallenen, so ist jeder Fürst mehr als der aus den Leveln
+    betrete(G) { const i = G.weltIdx; Object.assign(G.schwer, { boss: [1.6, 1.45, 1.25][i], hp: [1, 1.8, 3][i], dmg: [0.95, 1.05, 1.4][i], erbe: [[], ['wurzeln'], ['wurzeln', 'regen']][i] }); gibStartkarten(G, i ? 3 : 12); },
     bossZeit: (G) => G.stageZeit >= 4,
     mischung: (G) => [mischungFuer(G.weltIdx, 0), 36], uhr: (G) => fmtTime(G.zeit), kopf: (G) => `Fürst ${G.weltIdx + 1} von 3`,
   },

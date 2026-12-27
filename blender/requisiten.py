@@ -11,27 +11,6 @@ def kreis(n, r, versatz=0.0):
 
 
 # ------------------------------------------------------------------ Glimmerwald
-def baum_rund():
-    m = Modell('baum_rund')
-    m.tube([(0, 0, 0), (0.1, 0.05, 0.9), (-0.08, 0, 1.8), (0.05, 0.05, 2.7)], [0.36, 0.23, 0.2, 0.14], '#5b4358', seg=8)
-    for x, y in kreis(5, 0.5, 0.4):
-        m.tube([(x * 0.35, y * 0.35, 0.3), (x, y, 0.08), (x * 1.5, y * 1.5, -0.05)], [0.17, 0.11, 0.03], '#5b4358', seg=6)
-    m.tube([(-0.05, 0, 1.7), (-0.6, 0.1, 2.3)], [0.12, 0.07], '#5b4358', seg=6)
-    for i, (x, y, z, r) in enumerate(((0, 0, 3.3, 1.15), (-0.85, 0.15, 2.85, 0.75), (0.8, -0.25, 2.95, 0.8), (0.15, 0.75, 2.9, 0.8), (0.1, -0.7, 2.75, 0.7))):
-        m.rock((x, y, z), (r, r, r * 0.78), '#1f6f6a', seed=30 + i, seg=9, rings=6, rough=0.09, top='#58c79a', shade=0.35)
-    for i, (x, y, z) in enumerate(((0.75, -0.85, 2.7), (-0.9, -0.5, 2.6), (0.2, -1.15, 2.45), (1.2, 0.2, 2.6), (-0.4, -0.9, 3.3))):
-        m.ball((x, y, z), 0.09, '#ffe27a', seg=7, rings=5, glow=1)
-    return m
-
-
-def baum_hoch():
-    m = Modell('baum_hoch')
-    m.tube([(0, 0, 0), (0.03, 0, 1.4), (0, 0, 3.4)], [0.26, 0.17, 0.05], '#4b3a52', seg=7)
-    for i, (z, r, h) in enumerate(((0.9, 1.15, 1.2), (1.75, 0.92, 1.1), (2.55, 0.68, 1.0), (3.25, 0.42, 0.9))):
-        m.lathe([(0, h), (r * 0.45, h * 0.45), (r, 0), (r * 0.6, 0.06), (0, 0.15)], (0, 0, z), '#1b5a66', seg=9, flat=True, top='#4fc0a4', wave=lambda a, k, i=i: 1 + 0.13 * math.cos(a * 4.5 + i * 2 + k))
-    return m
-
-
 def leuchtpilz():
     m = Modell('leuchtpilz')
     for x, y, s, f in ((0, 0, 1.0, '#e0507a'), (0.62, -0.3, 0.6, '#ff8a5c'), (-0.5, -0.38, 0.45, '#e0507a'), (0.1, 0.55, 0.52, '#ff8a5c')):
@@ -41,23 +20,6 @@ def leuchtpilz():
         m.lathe([(0.7 * s, -0.07 * s), (0.14 * s, 0.05 * s)], (x, y, 1.4 * s), '#7dfff0', seg=12, glow=0.95)
         for a in (0.4, 2.0, 3.4, 5.0):
             m.ball((x + 0.5 * s * math.cos(a), y + 0.5 * s * math.sin(a), (1.4 + 0.35) * s), (0.09 * s, 0.09 * s, 0.05 * s), '#fff3c4', seg=7, rings=4, glow=0.8)
-    return m
-
-
-def busch():
-    m = Modell('busch')
-    for i, (x, y, r) in enumerate(((0, 0, 0.5), (0.45, 0.1, 0.36), (-0.42, -0.05, 0.38), (0.1, -0.4, 0.32))):
-        m.rock((x, y, r * 0.55), (r, r, r * 0.8), '#23706a', seed=50 + i, seg=8, rings=5, rough=0.12, top='#69cf96', shade=0.35)
-    for x, y, z in ((0.2, -0.55, 0.42), (-0.4, -0.3, 0.55), (0.55, -0.1, 0.5)):
-        m.ball((x, y, z), 0.06, '#ff7ab0', seg=6, rings=4, glow=0.8)
-    return m
-
-
-def fels():
-    m = Modell('fels')
-    m.rock((0, 0, 0.45), (0.85, 0.7, 0.68), '#5c6780', seed=61, seg=8, rings=5, rough=0.13, top='#97a5bd')
-    m.rock((0.75, -0.35, 0.22), (0.42, 0.38, 0.34), '#5c6780', seed=62, seg=7, rings=4, rough=0.14, top='#97a5bd')
-    m.rock((-0.7, 0.3, 0.18), (0.36, 0.4, 0.28), '#505a72', seed=63, seg=7, rings=4, rough=0.14, top='#8896b0')
     return m
 
 
@@ -142,19 +104,6 @@ def laterne():
     m.tube([(0.5, 0, 2.3), (0.5, 0, 2.12)], 0.016, '#2c2430', seg=4)
     m.crystal((0.5, 0, 1.6), 0.15, 0.52, '#ffca55', seg=5, glow=1)
     m.lathe([(0.05, 0.07), (0.17, 0.0), (0.15, -0.03)], (0.5, 0, 2.08), '#4a3b4e', seg=8)
-    return m
-
-
-def grasbueschel():
-    m = Modell('grasbueschel')
-    rng = np.random.default_rng(3)
-    for i in range(7):
-        a = 2 * math.pi * i / 7 + rng.uniform(-0.3, 0.3)
-        x, y = 0.1 * math.cos(a), 0.1 * math.sin(a)
-        h = rng.uniform(0.26, 0.46); lx, ly = 0.17 * math.cos(a), 0.17 * math.sin(a)
-        q = (-0.032 * math.sin(a), 0.032 * math.cos(a))
-        pts = [(x - q[0], y - q[1], 0), (x + q[0], y + q[1], 0), (x + lx * 0.5 + q[0] * 0.7, y + ly * 0.5 + q[1] * 0.7, h * 0.6), (x + lx * 0.5 - q[0] * 0.7, y + ly * 0.5 - q[1] * 0.7, h * 0.6), (x + lx, y + ly, h)]
-        m.add(pts, [(0, 1, 2), (0, 2, 3), (3, 2, 4)], '#2a7f6e', top='#8fe0a0', shade=0)
     return m
 
 
@@ -489,7 +438,7 @@ def zahnrad():
     return m
 
 
-ALLE = [baum_rund, baum_hoch, leuchtpilz, busch, fels, huette, turmruine, bogen, mauer, laterne, grasbueschel, blume,
+ALLE = [leuchtpilz, huette, turmruine, bogen, mauer, laterne, blume,
         baum_tot, basalt, schmiede, lavaschlot, rippen, kristallgruppe, kristallbaum, monolith, tempel, sternwarte, schwebestein,
         bruecke, altar, truhe, edelstein, herz, magnet, muenze, splitter, kugel, sichel, meteor, mine, dorn, irrlicht, waldherz,
         wurfhammer, feder, turm, zahnrad]

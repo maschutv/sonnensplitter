@@ -4,6 +4,17 @@ Das Programm ist nicht signiert. Windows warnt deshalb beim ersten Start: „Wei
 
 ![Aschegrund](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/aschegrund.jpg)
 
+## Neu in 1.6.0
+- **Neues Aussehen:** Alle drei Welten sind neu gemalt. Ruhige Farbflächen mit Pinselrändern, dichte Grasfelder, buschige Bäume, große Felsketten, Wasser mit Schaum am Ufer und warmes Licht
+- **Mehr Übersicht, mehr Schwarm:** Die Kamera steht höher und weiter weg. Gegner kommen zahlreicher und in langen Zügen, fallen dafür schneller und zerspringen in Splitter
+- **Kräftigere Effekte:** Hiebe, Druckwellen und Geschosse heben sich klar vom Boden ab
+- **Neue Anzeige:** Lebensbalken direkt an Held und Alphawesen, breite Erfahrungsleiste, Fähigkeiten unten in der Mitte, Auftrag unten links, Karten mit gerissenem Rand
+- **Fürstenjagd ist eine echte Prüfung:** Die drei Nachtfürsten halten mehr aus, werden von Kampf zu Kampf gefährlicher und erben die Angriffe der schon Gefallenen. Deine alte Bestzeit bleibt sichtbar, die neue zählt getrennt
+- **Neu abgestimmt:** Alle neun Level sind für den dichteren Schwarm neu ausgewogen, und du steigst etwas langsamer auf
+- **Kein Hänger mehr:** Die Heldenauswahl und jede Welt öffnen sich ohne Wartezeit
+- Nie mehr zweimal hintereinander derselbe Auftrag
+- Online brauchen alle Mitspieler die neue Version
+
 ## Neu in 1.5.0
 - **Begleiter aus dem Sternenei:** Der erste Auftrag jedes Laufs ist ein Ei. Brüte es aus und wähle Glutfuchs, Sternkauz oder Moosling. Er kämpft oder heilt für dich und wächst zweimal
 - **Bündnisse:** Bringst du zwei passende Fähigkeiten auf Stufe 3, können sie sich verbünden. Zwölf Bündnisse, drei je Held

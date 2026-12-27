@@ -157,7 +157,7 @@ export class Spiegel {
     const e = (d.e ||= { nid: d.nid, auftritt: 0, vx: 0, vy: 0, face: jetzt.face, hp: 1 }), daten = GEGNER[jetzt.typ] || BOSSE[jetzt.typ];
     if (weit && k > 0) e.auftritt = 0; // abgehängte Gegner tauchen neu auf
     const clip = jetzt.clip; if (e.clip !== clip) { e.clip = clip; e.clipT = clip === 'move' ? (d.nid * 0.37) % 3 : 0; }
-    Object.assign(e, { typ: jetzt.typ, elite: jetzt.elite, alpha: jetzt.alpha, schirm: jetzt.schirm, frost: jetzt.frost, brennt: jetzt.brennt, gift: jetzt.gift, langsam: jetzt.langsam, blitz: jetzt.blitz, s: jetzt.s, r: daten.r * jetzt.s, masse: daten.masse * (jetzt.elite ? 5 : 1), farbe: daten.farbe, tief: clip === 'cast' && daten.verhalten === 'graebt', fliegt: !!daten.fliegt || jetzt.typ === 'vesper', x: weit ? q.x : lerp(a.x, b.x, k), y: weit ? q.y : lerp(a.y, b.y, k) });
+    Object.assign(e, { typ: jetzt.typ, elite: jetzt.elite, alpha: jetzt.alpha, schirm: jetzt.schirm, leben: jetzt.leben, frost: jetzt.frost, brennt: jetzt.brennt, gift: jetzt.gift, langsam: jetzt.langsam, blitz: jetzt.blitz, s: jetzt.s, r: daten.r * jetzt.s, masse: daten.masse * (jetzt.elite ? 5 : 1), farbe: daten.farbe, tief: clip === 'cast' && daten.verhalten === 'graebt', fliegt: !!daten.fliegt || jetzt.typ === 'vesper', x: weit ? q.x : lerp(a.x, b.x, k), y: weit ? q.y : lerp(a.y, b.y, k) });
     e.face = turnTo(e.face, jetzt.face, 14 * dt); e.auftritt = Math.min(1, e.auftritt + dt * 3); if (!e.frost) e.clipT += dt * (e.langsam ? 0.6 : 1);
     const w = this.G.boss; e.boss = !!w && w.nid === d.nid; if (e.boss) Object.assign(e, { s: 1, r: daten.r, clipT: w.clipT, hp: w.hp, maxHp: w.maxHp, wut: w.wut, name: daten.name, titel: daten.titel }), (this.G.boss = e);
     return e;

@@ -13,7 +13,7 @@ export function rufeBoss(G, typ = G.welt.boss) {
   for (const e of G.gegner) if (Math.hypot(e.x - p.x, e.y - p.y) < 12) { e.vx += ((e.x - p.x) * 6) / e.masse; e.vy += ((e.y - p.y) * 6) / e.masse; }
   const b = {
     typ, boss: true, name: d.name, titel: d.titel, x: p.x + Math.cos(a) * 10, y: p.y + Math.sin(a) * 10, r: d.r, s: 1, masse: d.masse, speed: d.speed, dmg: d.dmg, xp: d.xp, farbe: d.farbe, fliegt: typ === 'vesper',
-    vx: 0, vy: 0, mx: 0, my: 0, face: a + Math.PI, clip: 'roar', clipT: 0, zustand: 'auftritt', zt: 1.9, blitz: 0, langsam: 0, langsamF: 1, frost: 0, brennt: 0, brennDps: 0, brennTakt: 0, auftritt: 0, h: 0, folge: 0, wut: false, unverwundbar: true,
+    vx: 0, vy: 0, mx: 0, my: 0, face: a + Math.PI, clip: 'roar', clipT: 0, zustand: 'auftritt', zt: 1.9, blitz: 0, langsam: 0, langsamF: 1, frost: 0, brennt: 0, brennDps: 0, brennTakt: 0, auftritt: 0, muster: d.muster.flatMap((m, i) => (G.schwer.erbe[i] ? [m, G.schwer.erbe[i]] : [m])), h: 0, folge: 0, wut: false, unverwundbar: true,
   };
   b.hp = b.maxHp = d.hp * haerte(G, 'boss') * G.gruppe.hp;
   schiebeHeraus(G.T, b);
@@ -99,7 +99,7 @@ export function bewegeBoss(G, dt) {
     b.face = turnTo(b.face, Math.atan2(dy, dx), 4 * dt);
     const halte = b.typ === 'vesper' ? 6 : 2.4;
     if (d > halte) { vx = (dx / d) * b.speed; vy = (dy / d) * b.speed; } else if (b.typ === 'vesper') { vx = (-dy / d) * b.speed; vy = (dx / d) * b.speed; }
-    if (b.zt <= 0) { const m = BOSSE[b.typ].muster; b.zustand = 'greift'; if (G.spieler.length > 1) b.ziel = pick(kaempfende(G))?.p; b.zt = MUSTER[m[b.folge++ % m.length]](G, b); }
+    if (b.zt <= 0) { const m = b.muster; b.zustand = 'greift'; if (G.spieler.length > 1) b.ziel = pick(kaempfende(G))?.p; b.zt = MUSTER[m[b.folge++ % m.length]](G, b); }
   } else if (b.zt <= 0) { b.unverwundbar = false; b.zustand = 'jagt'; b.zt = (b.wut ? 0.55 : 1.0) + rnd(0, 0.4); spiele(b, 'move'); }
   b.mx = damp(b.mx, vx, 5, dt); b.my = damp(b.my, vy, 5, dt);
   b.x += b.mx * dt; b.y += b.my * dt; b.vx = b.vy = 0;

@@ -79,7 +79,7 @@ for (const [name, o] of Object.entries(LEITUNGEN)) test(`Gast sieht dasselbe Spi
     if (t < 3) return;
     for (const g of r.gaeste) {
       if (g.zustand !== 'spiel' || g.G.ich.waehlt || r.host.G.spieler[g.du].waehlt) { vorher.delete(g); continue; } const p = g.G.p, h = r.host.G.spieler[g.du].p, v = vorher.get(g);
-      fehler.push(Math.hypot(p.x - h.x, p.y - h.y)); if (p.rAktiv > 0) g.ult = t; if (v && !(t - g.ult < 0.6)) { const w = Math.hypot(p.x - v.x, p.y - v.y); maxSprung = Math.max(maxSprung, w); if (w > 2) spruenge++; } vorher.set(g, { x: p.x, y: p.y });
+      fehler.push(Math.hypot(p.x - h.x, p.y - h.y)); if (p.rAktiv > 0) g.ult = t; if (v && !(t - g.ult < 0.6)) { const w = Math.hypot(p.x - v.x, p.y - v.y); maxSprung = Math.max(maxSprung, w); if (w > (p.sprung ? 5 : 2)) spruenge++; /* Liss schießt mit Q bis zu 4,5 m weit */ } vorher.set(g, { x: p.x, y: p.y });
       if (Math.random() < 0.02) { const da = new Map(r.host.G.gegner.map((e) => [e.nid, e])); for (const e of g.G.gegner) { const w = da.get(e.nid); if (w) gegnerweg.push(Math.hypot(w.x - e.x, w.y - e.y)); } }
     }
   });

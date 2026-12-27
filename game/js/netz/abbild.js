@@ -29,13 +29,13 @@ const teil = (w, max) => (w / max) * 255, ganz = (b, max) => (b / 255) * max;
 /** Je Liste: schreibe(s, e) und lies(l) für einen Eintrag. Die Kennung schreibt der Rahmen. */
 const LISTEN = {
   gegner: {
-    schreibe(s, e) { s.u8(nummer(TYPEN, e.typ)).u8(flaggen(e.elite, e.frost > 0, e.brennt > 0, e.gift, 0, 0, 0, e.schirm > 0) | (e.alpha || 0) << 4).ort(e.x).ort(e.y).u8(teil(((e.face % 6.2832) + 6.2832) % 6.2832, 6.2832)).u8(nummer(CLIPS, e.clip) | Math.round(Math.min(1, e.blitz) * 15) << 3 | (e.langsam > 0 ? 128 : 0)).u8(e.s * 100); },
+    schreibe(s, e) { s.u8(nummer(TYPEN, e.typ)).u8(flaggen(e.elite, e.frost > 0, e.brennt > 0, e.gift, 0, 0, 0, e.schirm > 0) | (e.alpha || 0) << 4).ort(e.x).ort(e.y).u8(teil(((e.face % 6.2832) + 6.2832) % 6.2832, 6.2832)).u8(nummer(CLIPS, e.clip) | Math.round(Math.min(1, e.blitz) * 15) << 3 | (e.langsam > 0 ? 128 : 0)).u8(e.s * 100); if (e.elite) s.u8(teil(Math.max(0, Math.min(1, e.hp / e.maxHp)), 1)); },
     lies(l) {
       const typ = l.aus(TYPEN), k = l.u8();
       const o = { typ, elite: hat(k, 0), frost: hat(k, 1) ? 1 : 0, brennt: hat(k, 2) ? 1 : 0, gift: hat(k, 3), alpha: (k >> 4) & 7, schirm: hat(k, 7) ? 1 : 0, x: l.ort(), y: l.ort(), face: ganz(l.u8(), 6.2832) }, c = l.u8();
       if (o.alpha >= ALPHAS.length) throw new RangeError('Alphawesen');
       o.clip = CLIPS[c & 7]; if (!o.clip) throw new RangeError('Bewegung');
-      o.blitz = ((c >> 3) & 15) / 15; o.langsam = c & 128 ? 1 : 0; o.s = l.u8() / 100;
+      o.blitz = ((c >> 3) & 15) / 15; o.langsam = c & 128 ? 1 : 0; o.s = l.u8() / 100; if (o.elite) o.leben = ganz(l.u8(), 1);
       return o;
     },
   },
@@ -64,7 +64,7 @@ const LISTEN = {
 };
 export const LISTENNAMEN = Object.keys(LISTEN);
 /** Mehr schickt der Gastgeber je Liste nicht: Das Nächstliegende reicht für ein volles Bild. */
-const HOECHSTENS = { gegner: 330, schuesse: 150, feindschuesse: 260, zonen: 60, warnungen: 60, minen: 40 };
+const HOECHSTENS = { gegner: 400, schuesse: 150, feindschuesse: 260, zonen: 60, warnungen: 60, minen: 40 };
 
 function kopf(s, art, lauf) { return s.u8(art).u8(lauf.nr).u8(lauf.abschnitt).u32(lauf.zeit * 1000); }
 

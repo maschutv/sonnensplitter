@@ -8,17 +8,17 @@ export const MODI = [
   { id: 'reise', name: 'Die Reise', text: 'Alle drei Welten am Stück. Deine Fähigkeiten wachsen von Welt zu Welt mit.' },
   { id: 'endlos', name: 'Endlose Nacht', text: 'Welle um Welle, ohne Ende. Jede fünfte bringt einen Nachtfürsten. Wie weit kommst du?' },
   { id: 'wacht', name: 'Sonnenwacht', text: 'Beschütze den Sonnenkristall zehn Wellen lang. Fällt er, ist es vorbei.' },
-  { id: 'jagd', name: 'Fürstenjagd', text: 'Nur die drei Nachtfürsten, gleich nacheinander, gegen die Uhr.' },
+  { id: 'jagd', name: 'Fürstenjagd', text: 'Nur die drei Nachtfürsten, stärker als sonst und gegen die Uhr. Jeder erbt Angriffe der schon Gefallenen.' },
   { id: 'tag', name: 'Tagesprobe', text: 'Jeden Tag ein anderer Ort mit zwei Sonderregeln. Morgen ist die Chance vorbei.' },
 ];
 
 // ------------------------------------------------------------------ Level: drei Welten in drei Nächten
 // hp/dmg/boss: Faktoren auf die Grundwerte der Gegner, zahl: wie viele zugleich, start: Karten zu Beginn
-const WELTSTUFE = [{ hp: 1, dmg: 1, boss: 0.82, zahl: 0.92, start: 0 }, { hp: 1, dmg: 0.78, boss: 0.5, zahl: 0.58, start: 4 }, { hp: 1.3, dmg: 0.88, boss: 0.33, zahl: 0.62, start: 6 }];
+const WELTSTUFE = [{ hp: 1, dmg: 1, boss: 0.82, zahl: 1, start: 0 }, { hp: 1, dmg: 0.78, boss: 0.5, zahl: 0.74, start: 4 }, { hp: 1.3, dmg: 0.88, boss: 0.33, zahl: 0.78, start: 6 }];
 const NACHT = [{ name: 'Erste Nacht', start: 0, hp: 0.88, dmg: 1, boss: 1, zahl: 1, elite: 48 }, { name: 'Zweite Nacht', start: 3, hp: 1.12, dmg: 1.12, boss: 1.4, zahl: 1.05, elite: 34 }, { name: 'Dritte Nacht', start: 5, hp: 1.3, dmg: 1.22, boss: 1.7, zahl: 1.1, elite: 26 }];
 export const NAECHTE = NACHT.map((n) => n.name);
 /** Feinabgleich je Level, mit tools/tabelle.sh gemessen: Die Arten sind unterschiedlich gefährlich. */
-const FEIN = [0.7, 1.2, 1.15, 0.8, 1.1, 0.6, 0.68, 0.74, 1.2];
+const FEIN = [0.85, 1.9, 1.5, 0.95, 1.6, 0.48, 0.62, 0.78, 2];
 export const LEVEL = NACHT.flatMap((n, nacht) => WELTSTUFE.map((w, welt) => ({
   nr: nacht * 3 + welt, nacht, welt, start: w.start + n.start,
   schwer: { hp: w.hp * n.hp * FEIN[nacht * 3 + welt], dmg: w.dmg * n.dmg * Math.sqrt(FEIN[nacht * 3 + welt]), boss: w.boss * n.boss, zahl: w.zahl * n.zahl, elite: n.elite },

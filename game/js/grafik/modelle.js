@@ -56,9 +56,9 @@ const KNOCHEN_START = /* glsl */`
 const STARR = /* glsl */`
 attribute vec4 farbe; attribute vec4 iTon;
 varying vec4 vFarbe; varying vec4 vTon; varying float vBlitz; varying vec3 vOrt;
-uniform float uZeit; uniform float uWehen; uniform vec3 uHeld; mat4 gM;`;
+uniform float uZeit; uniform float uWehen; uniform vec3 uHeld; uniform vec4 uFuss; mat4 gM;`;
 const STARR_START = /* glsl */`
-  vFarbe = vec4(farbe.rgb * farbe.rgb, farbe.a); vTon = iTon; vBlitz = 0.; gM = mat4(1.);`;
+  vFarbe = vec4(farbe.rgb * farbe.rgb, farbe.a); vTon = vec4(mix(iTon.rgb, uFuss.rgb, uFuss.a * smoothstep(.5, .05, position.y)), iTon.a); vBlitz = 0.; gM = mat4(1.);`;
 
 const FRAGMENT_KOPF = /* glsl */`
 varying vec4 vFarbe; varying vec4 vTon; varying float vBlitz; varying vec3 vOrt;
@@ -68,8 +68,9 @@ float rausch3(vec3 p) { return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.72)
 /** Gemeinsame Zeitwerte aller Materialien. */
 export const uniformen = { uZeit: { value: 0 }, uHeld: { value: new THREE.Vector3() }, uHelden: { value: Array.from({ length: 4 }, () => new THREE.Vector3(1e4, 0, 1e4)) } };
 
-function patch(mat, { knochen, wehen = 0, durchsicht = 0, rand = '#9fc8ff', randStaerke = 0.5, glut = 1.5, modell }) {
+function patch(mat, { knochen, wehen = 0, durchsicht = 0, rand = '#9fc8ff', randStaerke = 0.5, glut = 1.5, fuss = null, modell }) {
   const u = {
+    uFuss: { value: fuss ? new THREE.Vector4(...fuss, 1) : new THREE.Vector4(0, 0, 0, 0) }, // Farbe am unteren Ende (Gras geht in den Boden über)
     uKnochen: { value: modell.textur }, uMaske: { value: modell.maske || 0 }, uZeit: uniformen.uZeit, uHeld: uniformen.uHeld, uHelden: uniformen.uHelden, uWehen: { value: wehen },
     uRand: { value: new THREE.Color(rand) }, uRandStaerke: { value: randStaerke }, uGlut: { value: glut }, uDurchsicht: { value: durchsicht },
   };
@@ -81,7 +82,7 @@ function patch(mat, { knochen, wehen = 0, durchsicht = 0, rand = '#9fc8ff', rand
       .replace('#include <begin_vertex>', `vec3 transformed = (gM * vec4(position, 1.)).xyz;
         ${wehen ? `{ vec3 w0 = instanceMatrix[3].xyz; float k = position.y * position.y * uWehen;
           transformed.xz += k * vec2(sin(uZeit * 1.7 + w0.x * .35 + w0.z * .2), cos(uZeit * 1.3 + w0.z * .4)) ;
-          vec2 dh = w0.xz - uHeld.xz; float dd = length(dh); ${wehen > 0.5 ? 'transformed.xz += (dh / max(dd, .1)) * smoothstep(1.5, .3, dd) * position.y * 1.1; transformed.y *= 1. - .45 * smoothstep(1.2, .2, dd);' : ''} }` : ''}
+          vec2 dh = w0.xz - uHeld.xz; float dd = length(dh); ${wehen > 0.5 ? 'transformed.xz += (dh / max(dd, .1)) * smoothstep(1.7, .3, dd) * position.y * 1.2; transformed.y *= 1. - .6 * smoothstep(1.5, .3, dd);' : ''} }` : ''}
         vOrt = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;`);
     s.fragmentShader = FRAGMENT_KOPF + '\n' + s.fragmentShader
       .replace('void main() {', `void main() {
@@ -177,11 +178,11 @@ const tmp = [0, 0, 0], tmp2 = [0, 0, 0], WEISS = [1, 1, 1];
 
 // ------------------------------------------------------------------ Starre Dinge (Welt, Beute, Geschosse)
 export class Dinge {
-  constructor(szene, modell, max, { schatten = true, wehen = 0, durchsicht = 0, glut = 1.5, rand, randStaerke = 0.28, fest = false } = {}) {
+  constructor(szene, modell, max, { schatten = true, wehen = 0, durchsicht = 0, glut = 1.5, rand, randStaerke = 0.28, fuss = null, fest = false } = {}) {
     this.max = max; this.n = 0;
     const g = modell.geometrie.clone();
     this.iTon = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); g.setAttribute('iTon', this.iTon);
-    const opt = { knochen: false, modell, wehen, durchsicht, glut, rand, randStaerke };
+    const opt = { knochen: false, modell, wehen, durchsicht, glut, rand, randStaerke, fuss };
     this.netz = new THREE.InstancedMesh(g, patch(new THREE.MeshLambertMaterial(), opt), max);
     if (schatten) this.netz.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { ...opt, durchsicht: 0 });
     this.netz.castShadow = schatten; this.netz.receiveShadow = true;
@@ -204,7 +205,8 @@ export class Dinge {
     for (const [a, k] of [[this.netz.instanceMatrix, 16], [this.iTon, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * k); a.needsUpdate = true; }
   }
 
-  weg(szene) { szene.remove(this.netz); this.netz.geometry.dispose(); this.netz.material.dispose(); this.netz.customDepthMaterial?.dispose(); this.netz.dispose(); }
+  // Materialien bleiben mit Absicht liegen: Mit dem letzten verschwände auch sein Shader, und die nächste Welt müsste ihn neu übersetzen.
+  weg(szene) { szene.remove(this.netz); this.netz.geometry.dispose(); this.netz.dispose(); }
 }
 
 const farben = new Map();

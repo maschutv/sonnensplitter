@@ -21,9 +21,9 @@ const reihe = (v, n, max) => Array.from({ length: n }, (_, i) => ganz(Array.isAr
 
 /** Bestwerte je Spielart; 0 = noch keiner. Zeiten in Sekunden, endlos in Wellen, wacht in Prozent des Kristalls. */
 function pruefeBeste(b) {
-  const T = 86400, tag = objekt(b.tag);
+  const T = 86400, tag = objekt(b.tag), alt = !Number.isFinite(b.jagdAlt); // seit 1.6.0 ist die Jagd schwerer: alte Zeiten zählen getrennt
   return {
-    level: reihe(b.level, LEVEL.length, T), reise: ganz(b.reise, 0, T, 0), jagd: ganz(b.jagd, 0, T, 0), endlos: reihe(b.endlos, WELTEN.length, 1e5), wacht: reihe(b.wacht, WELTEN.length, 100),
+    level: reihe(b.level, LEVEL.length, T), reise: ganz(b.reise, 0, T, 0), jagd: alt ? 0 : ganz(b.jagd, 0, T, 0), jagdAlt: ganz(alt ? b.jagd : b.jagdAlt, 0, T, 0), endlos: reihe(b.endlos, WELTEN.length, 1e5), wacht: reihe(b.wacht, WELTEN.length, 100),
     tag: { datum: /^\d{4}-\d\d-\d\d$/.test(tag.datum) ? tag.datum : '', zeit: ganz(tag.zeit, 0, T, 0) },
   };
 }

@@ -1,4 +1,5 @@
-// Aufbau einer Welt: runde Karte mit Fluss, zwei Brücken, Wegen, Gebäuden, Hainen und Altären.
+// Aufbau einer Welt: runde Karte mit Fluss, zwei Brücken, Wegen, Gebäuden, Felsketten, Hainen, Grasfeldern und Altären.
+// Großes steht in Gruppen beisammen, dazwischen bleibt freie Fläche zum Kämpfen.
 // Reine Rechnung ohne Grafik; gleicher Startwert ergibt die gleiche Karte.
 
 import { seeded, clamp, TAU } from '../core/util.js';
@@ -11,7 +12,8 @@ const TIEFE = 0.55;
 // Kollisionskreise je Modell: [dx, dy, radius] vor der Drehung
 const wand = (n, len, r) => Array.from({ length: n }, (_, i) => [-len / 2 + (len * (i + 0.5)) / n, 0, r]);
 const KOLLISION = {
-  baum_rund: [[0, 0, 0.45]], baum_hoch: [[0, 0, 0.4]], leuchtpilz: [[0, 0, 0.7]], fels: [[0, 0, 0.9]], busch: [],
+  laubbaum: [[0, 0, 0.5]], laubbaum2: [[0, 0, 0.45]], strauch: [], stachelkraut: [], findling: [[0, 0, 1.2], [1.15, 0.5, 0.5]], findling2: [[0, 0, 0.95], [-0.95, -0.25, 0.7]],
+  leuchtpilz: [[0, 0, 0.7]],
   baum_tot: [[0, 0, 0.45]], basalt: [[0, 0, 1.05]], lavaschlot: [[0, 0, 1.1]], rippen: [[0, -0.8, 0.8], [0, 0.8, 0.8]],
   kristallbaum: [[0, 0, 0.4]], kristallgruppe: [[0, 0, 0.75]], monolith: [[0, 0, 0.65]], schwebestein: [],
   huette: [[0, 0, 1.85]], turmruine: [[0, 0, 1.95]], sternwarte: [[0, 0, 1.95]],
@@ -19,11 +21,11 @@ const KOLLISION = {
   bogen: [[-1.7, 0, 0.6], [1.7, 0, 0.6]], mauer: wand(5, 4, 0.42),
   tempel: [[-1.85, -1.15, 0.45], [-0.62, -1.15, 0.45], [0.62, -1.15, 0.45], [1.85, -1.15, 0.45], [-1.85, 1.15, 0.45], [-0.62, 1.15, 0.45], [0.62, 1.15, 0.45], [1.85, 1.15, 0.45], [0, -0.2, 0.6]],
 };
-const PLATZ = { huette: 3.4, turmruine: 3.2, sternwarte: 3.2, schmiede: 3.8, bogen: 3.2, mauer: 2.8, tempel: 4.4 };
+const PLATZ = { huette: 4, turmruine: 3.8, sternwarte: 3.8, schmiede: 4.4, bogen: 3.8, mauer: 3.3, tempel: 5 };
 
 export function baueGelaende(welt, seed) {
   const r = seeded(seed);
-  const T = { welt, teile: [], halme: [], wege: [], bruecken: [], altaere: [], hindernisse: new Map(), phase: r() * TAU, phase2: r() * TAU };
+  const T = { welt, teile: [], halme: [], felder: [], wege: [], bruecken: [], altaere: [], hindernisse: new Map(), phase: r() * TAU, phase2: r() * TAU };
   const frei = (x, y, abstand, rand = 0.5) => {
     if (Math.hypot(x, y) < 7 + abstand) return false;
     if (Math.abs(y - flussMitte(T, x)) < FLUSS_BREITE / 2 + abstand + rand) return false;
@@ -55,11 +57,11 @@ export function baueGelaende(welt, seed) {
   }
 
   // Bauten entlang gedachter Ringe, dem Startpunkt zugewandt
-  for (let i = 0, n = 0; n < 13 && i < 300; i++) {
+  for (let i = 0, n = 0; n < 11 && i < 300; i++) {
     const id = welt.bauten[n % welt.bauten.length], a = r() * TAU, d = 13 + r() * 40, x = Math.cos(a) * d, y = Math.sin(a) * d;
     const p = PLATZ[id];
     if (!frei(x, y, p) || naheTeil(x, y, p + 2.5)) continue;
-    setze(id, x, y, 1.15 + r() * 0.2, id === 'huette' || id === 'schmiede' ? (r() - 0.5) * 0.9 : r() * TAU, p);
+    setze(id, x, y, 1.4 + r() * 0.2, id === 'huette' || id === 'schmiede' ? (r() - 0.5) * 0.9 : r() * TAU, p);
     n++;
   }
   // Wege: Start -> Brücken -> Altäre
@@ -74,30 +76,59 @@ export function baueGelaende(welt, seed) {
       if (frei(x, y, 0.4) && !naheTeil(x, y, 3)) { T.teile.push({ id: 'laterne', x, y, s: 1.15, a: r() * TAU, platz: 0.5 }); hindernis(T, x, y, 0.28); }
     }
   }
-  // Haine und Einzelstücke
   const amWeg = (x, y, d) => T.wege.some((w) => w.some((p, i) => i && abstandStrecke(x, y, w[i - 1], p) < d));
-  for (let h = 0; h < 58; h++) {
-    const a = r() * TAU, d = 12 + r() * 48, hx = Math.cos(a) * d, hy = Math.sin(a) * d, n = 3 + ((r() * 5) | 0);
-    for (let i = 0; i < n; i++) {
-      const x = hx + (r() - 0.5) * 11, y = hy + (r() - 0.5) * 11, gross = r() < 0.55;
-      const id = (gross ? welt.baeume : welt.klein)[(r() * (gross ? welt.baeume : welt.klein).length) | 0];
-      if (Math.hypot(x, y) > RADIUS || !frei(x, y, 1) || naheTeil(x, y, 1.7) || amWeg(x, y, 2.6)) continue;
-      setze(id, x, y, 0.8 + r() * 0.55, r() * TAU, 0.9);
-    }
+  const irgendwo = (innen, aussen) => { const a = r() * TAU, d = innen + r() * (aussen - innen); return [Math.cos(a) * d, Math.sin(a) * d]; };
+  const drin = (x, y) => Math.hypot(x, y) < RADIUS - 1;
+
+  // Felsketten: Findlinge in einer geschwungenen Reihe, an beiden Enden kleiner
+  for (let k = 0, i = 0; k < 15 && i < 200; i++) {
+    const [x0, y0] = irgendwo(13, 56), n = 3 + ((r() * 4) | 0), gross = 1 + r() * 0.75; let a = r() * TAU, x = x0, y = y0; const kette = [];
+    for (let j = 0; j < n; j++) { const s = gross * (0.62 + 0.55 * Math.sin((Math.PI * (j + 0.6)) / (n + 0.2))); kette.push([x, y, s]); x += Math.cos(a) * s * 1.75; y += Math.sin(a) * s * 1.75; a += (r() - 0.5) * 0.9; }
+    if (!kette.every(([x, y, s]) => drin(x, y) && frei(x, y, s * 1.6) && !naheTeil(x, y, s * 1.4 + 2.4) && !amWeg(x, y, s * 1.3 + 2.4))) continue;
+    for (const [x, y, s] of kette) setze(r() < 0.55 ? 'findling' : 'findling2', x, y, s, r() * TAU, s * 1.3);
+    const [ex, ey, es] = kette[(r() * n) | 0];
+    for (let j = 0; j < 4; j++) { const w = r() * TAU, d = es * 1.5 + 0.5 + r() * 0.8, bx = ex + Math.cos(w) * d, by = ey + Math.sin(w) * d; if (frei(bx, by, 0.6)) T.teile.push({ id: r() < 0.6 ? 'strauch' : 'stachelkraut', x: bx, y: by, s: 0.9 + r() * 0.6, a: r() * TAU, platz: 0.4 }); }
+    k++;
+  }
+  // Haine: ein, zwei große Bäume, darum Sträucher und Kleines
+  for (let k = 0, i = 0; k < 34 && i < 400; i++) {
+    const [hx, hy] = irgendwo(10, 60);
+    if (!drin(hx, hy) || !frei(hx, hy, 1.6) || naheTeil(hx, hy, 3.2) || amWeg(hx, hy, 3)) continue;
+    k++; const n = 1 + ((r() * 2.4) | 0);
+    for (let j = 0; j < n; j++) { const x = hx + (j ? (r() - 0.5) * 7 : 0), y = hy + (j ? (r() - 0.5) * 7 : 0); if (drin(x, y) && frei(x, y, 1) && !naheTeil(x, y, j ? 1.9 : 0) && !amWeg(x, y, 2.4)) setze(welt.baeume[(r() * welt.baeume.length) | 0], x, y, 1.05 + r() * 0.6, r() * TAU, 1.1); }
+    for (let j = 0; j < 5; j++) { const w = r() * TAU, d = 1.6 + r() * 2.8, x = hx + Math.cos(w) * d, y = hy + Math.sin(w) * d, id = welt.klein[(r() * welt.klein.length) | 0]; if (drin(x, y) && frei(x, y, 0.6) && !naheTeil(x, y, 0.5) && !amWeg(x, y, 2)) setze(id, x, y, 0.9 + r() * 0.6, r() * TAU, 0.6); }
   }
   // Dichter Rand: verdeckt das Ende der Welt
-  for (let i = 0; i < 330; i++) {
-    const a = r() * TAU, d = RADIUS + 1.5 + r() ** 1.4 * 17;
-    T.teile.push({ id: welt.baeume[(r() * welt.baeume.length) | 0], x: Math.cos(a) * d, y: Math.sin(a) * d, s: 1.15 + r() * 0.9, a: r() * TAU, rand: true });
+  for (let i = 0; i < 300; i++) {
+    const a = r() * TAU, d = RADIUS + 1.8 + r() ** 1.4 * 17, fels = r() < 0.4;
+    T.teile.push({ id: fels ? (r() < 0.5 ? 'findling' : 'findling2') : welt.baeume[(r() * welt.baeume.length) | 0], x: Math.cos(a) * d, y: Math.sin(a) * d, s: (fels ? 1.5 : 1.25) + r() * 0.9, a: r() * TAU, rand: true });
   }
-  for (let i = 0; i < 15000; i++) {
-    const a = r() * TAU, d = Math.sqrt(r()) * (RADIUS + 6), x = Math.cos(a) * d, y = Math.sin(a) * d;
-    // Gras wächst in Flecken, nicht auf Wegen und nicht im Fluss
-    if (Math.sin(x * 0.31 + T.phase) + Math.sin(y * 0.27 + T.phase2) + Math.sin((x + y) * 0.13) < -0.35) continue;
-    if (Math.abs(y - flussMitte(T, x)) < FLUSS_BREITE / 2 + 0.3 || amWeg(x, y, 1.5)) continue;
-    T.halme.push({ id: welt.halme.length > 1 && r() < 0.06 ? welt.halme[1] : welt.halme[0], x, y, s: 0.75 + r() * 0.9, a: r() * TAU, f: r() });
+  // Grasfelder: dichte, klar begrenzte Flächen
+  for (let k = 0, i = 0; k < 19 && i < 200; i++) {
+    const [x, y] = irgendwo(9, 56), w = 4 + r() * 5, h = 3 + r() * 3.5;
+    if (Math.abs(y - flussMitte(T, x)) < FLUSS_BREITE / 2 + h * 0.5 || T.felder.some((f) => Math.hypot(f.x - x, f.y - y) < 11)) continue;
+    T.felder.push({ x, y, w, h, a: (r() - 0.5) * 0.7 }); k++;
+  }
+  for (const f of T.felder) {
+    const c = Math.cos(f.a), s = Math.sin(f.a), D = 0.44;
+    for (let u = -f.w; u <= f.w; u += D) for (let v = -f.h; v <= f.h; v += D) {
+      const px = u + (r() - 0.5) * 0.26, py = v + (r() - 0.5) * 0.26, x = f.x + px * c - py * s, y = f.y + px * s + py * c;
+      if (feldTiefe(f, x, y) < 0.15 || !drin(x, y) || amWeg(x, y, 2) || Math.abs(y - flussMitte(T, x)) < FLUSS_BREITE / 2 + 1.4 || T.teile.some((t) => t.platz > 1.2 && Math.hypot(t.x - x, t.y - y) < t.platz * 0.75)) continue;
+      T.halme.push({ id: 'halmbund', x, y, s: 0.9 + r() * 0.35, a: (r() - 0.5) * 0.5, f: r(), feld: true });
+    }
+  }
+  // Einzelne Halme und Blumen lockern den freien Boden auf
+  for (let i = 0; i < 1000; i++) {
+    const [x, y] = irgendwo(3, RADIUS + 3); if (Math.abs(y - flussMitte(T, x)) < FLUSS_BREITE / 2 + 1 || amWeg(x, y, 1.6)) continue;
+    const z = r(); T.halme.push({ id: z < 0.12 ? 'stachelkraut' : z < 0.5 && welt.blumen ? 'blume' : 'halmbund', x, y, s: z < 0.12 ? 0.6 + r() * 0.4 : 0.5 + r() * 0.3, a: r() * (z < 0.5 ? TAU : 0.6), f: r() });
   }
   return T;
+}
+
+/** Wie tief ein Punkt in einem Grasfeld liegt (abgerundetes Rechteck); negativ: außerhalb. */
+export function feldTiefe(f, x, y) {
+  const c = Math.cos(f.a), s = Math.sin(f.a), dx = x - f.x, dy = y - f.y, u = Math.abs(dx * c + dy * s) - f.w + 1.2, v = Math.abs(-dx * s + dy * c) - f.h + 1.2;
+  return 1.2 - Math.hypot(Math.max(u, 0), Math.max(v, 0)) - Math.min(Math.max(u, v), 0);
 }
 
 function abstandStrecke(x, y, [x0, y0], [x1, y1]) {

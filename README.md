@@ -62,7 +62,7 @@ Ab und zu fällt eine Sternschnuppe. Fang sie, und du wirst kurz zum Riesen, hä
 - **Die Reise:** alle drei Welten am Stück
 - **Endlose Nacht:** Welle um Welle, jede fünfte mit einem Nachtfürsten
 - **Sonnenwacht:** den Sonnenkristall zehn Wellen lang beschützen
-- **Fürstenjagd:** nur die drei Nachtfürsten, gegen die Uhr
+- **Fürstenjagd:** nur die drei Nachtfürsten, stärker als sonst und gegen die Uhr. Jeder erbt Angriffe der schon Gefallenen
 - **Tagesprobe:** jeden Tag ein anderer Ort mit zwei Sonderregeln
 
 ## Online spielen

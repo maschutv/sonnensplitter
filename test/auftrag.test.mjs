@@ -44,7 +44,7 @@ test('Aufträge: alle lassen sich erfüllen und verfehlen', () => {
 test('Aufträge wechseln sich im Lauf mit Altären ab und enden, wenn der Fürst kommt', () => {
   const G = spiel(), arten = []; let altar = 0, war = null, warA = null;
   laufe(G, 200, () => { if (G.auftrag && G.auftrag !== war) arten.push((war = G.auftrag).art); if (G.altar && G.altar !== warA) { warA = G.altar; altar++; } assert.ok(!(G.auftrag && G.altar)); if (G.boss) assert.equal(G.auftrag, null); G.spieler[0].stufenOffen = 0; });
-  assert.ok(arten.length >= 2, `${arten}`); assert.equal(new Set(arten).size, arten.length); assert.ok(altar >= 1);
+  assert.ok(arten.length >= 2, `${arten}`); assert.ok(arten.every((a, i) => a !== arten[i - 1]), `${arten}`); assert.ok(altar >= 1);
 });
 
 test('Relikte: drei verschiedene zur Wahl, jedes nur einmal, danach gewöhnliche Karten', () => {

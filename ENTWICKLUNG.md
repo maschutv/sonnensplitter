@@ -7,6 +7,11 @@ Entwickeln: `npm start` · Tests: `npm test` · Balance mit Spielautomat: `node 
 ## Spielarten
 Level (neun, öffnen sich der Reihe nach), Die Reise, Endlose Nacht, Sonnenwacht, Fürstenjagd, Tagesprobe. Werte und Regeln stehen in `game/js/daten/modi.js`, der Ablauf in `game/js/spiel/modi.js`. Eine neue Spielart braucht je einen Eintrag dort.
 
+## Aussehen der Welten
+Der Boden ist gemalt, ohne Bilddateien: `grafik/boden.js` mischt wenige Farben mit ausgefransten Rändern. Alle Farben einer Welt stehen in `daten/welten.js` (`boden`, `wiese`, `farben`). Laub, Gras und Findlinge (`blender/natur.py`) sind fast weiß und bekommen ihre Farbe erst dort. Wo etwas steht, bestimmt `spiel/gelaende.js` aus der Zufallszahl des Laufs. Online rechnet jeder PC das Gelände selbst aus: Ändert sich dort etwas, `FASSUNG` erhöhen.
+
+Kameraabstand (`ABSTAND` in `grafik/buehne.js`) und Auftauchen der Gegner (`RAND` in `spiel/schwarm.js`) gehören zusammen: Gegner sollen knapp außerhalb des Bildes erscheinen. Leuchtende Teilchen decken den hellen Boden halb ab (`grafik/partikel.js`), rein addiertes Licht wäre darauf kaum zu sehen.
+
 ## Gegner je Level
 Jedes der neun Level hat eigene Arten: `SCHAREN` in `daten/gegner.js` nennt sie, ab Level 4 kommt als Gast eine Art aus einem früheren Level dazu. Werte und Name stehen in `GEGNER`, Bewegung und Angriffe in `spiel/verhalten.js`, die Modelle in `blender/gegner*.py`. Den Schwierigkeitsausgleich je Level macht `FEIN` in `daten/modi.js`.
 
@@ -56,10 +61,10 @@ Alles, was einem Helden gehört, steckt in einem Spieler-Objekt (`game/js/spiel/
 - `game/js/spiel/` reine Spiellogik ohne Grafik, meldet Ereignisse über `G.ev`
 - `game/js/grafik/` Three.js: Figuren (`modelle.js`), Boden, Partikel, Kamera; `darstellung.js` übersetzt Ereignisse in Effekte
 - `game/js/klang/` Geräusche und Musik, im Programm erzeugt · `game/js/ui/` Anzeige und Menüs · `game/js/daten/` alle Werte
-- `blender/` Python-Quellen aller 81 Modelle. Neu exportieren: `blender -b -P blender/alles_exportieren.py`. Steckt Brams Hammer im Körper? `python blender/durchdringung.py`
+- `blender/` Python-Quellen aller 93 Modelle. Neu exportieren: `blender -b -P blender/alles_exportieren.py`. Steckt Brams Hammer im Körper? `python blender/durchdringung.py`
 
 ## Herkunft
-Figuren, Welten und Musik sind selbst gebaut. Titelbild, Symbole und Bodentexturen stammen aus Google Flow. Three.js (MIT) liegt in `game/vendor/three`.
+Figuren, Welten und Musik sind selbst gebaut. Titelbild und Symbole stammen aus Google Flow. Three.js (MIT) liegt in `game/vendor/three`.
 
 ## Sicherheit
 Kein Node-Zugriff der Spielseite (einzige Brücke: Vollbild und Online je an/aus sowie nach Updates suchen und in ein fertiges neu starten, in `preload.cjs`), Sandbox aktiv, nur Dateien aus `game/` werden ausgeliefert. Spielstände werden beim Laden geprüft.

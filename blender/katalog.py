@@ -7,6 +7,7 @@ import gegner_auftrag
 import gegner_sterne
 import gegner_wald
 import helden
+import natur
 import requisiten
 
-MODELLE = {fn.__name__: fn for modul in (helden, gegner, gegner_wald, gegner_asche, gegner_sterne, gegner_auftrag, begleiter, bosse, requisiten) for fn in modul.ALLE}
+MODELLE = {fn.__name__: fn for modul in (helden, gegner, gegner_wald, gegner_asche, gegner_sterne, gegner_auftrag, begleiter, bosse, natur, requisiten) for fn in modul.ALLE}
