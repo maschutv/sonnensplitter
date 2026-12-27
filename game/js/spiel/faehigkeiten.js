@@ -1,10 +1,13 @@
-// Automatische Fähigkeiten: wirken von selbst, sobald ihre Abklingzeit um ist.
+// Automatische Fähigkeiten: wirken von selbst, sobald ihre Abklingzeit um ist. Was ein Bündnis zweier Fähigkeiten dazutut
+// (daten/buende.js), steht bei der Fähigkeit, die es auslöst: `if (G.bund.name)`.
 
 import { rnd, TAU, pick } from '../core/util.js';
 import { FAEHIGKEITEN } from '../daten/ausbau.js';
 import { emit, wucht, treffer, flaeche, schuss, zone, spaeter, heile } from './kampf.js';
 import { kette } from './held.js';
 import { als } from './spieler.js';
+
+const ZONEN_VOLL = 45; // Bündnisse legen keine weiteren Flächen, wenn schon so viele liegen
 
 /** Gegner in Sichtweite, zufällig oder der dichtesten Gruppe nach. */
 function ziele(G, r = 13) { const l = []; G.gitter.query(G.p.x, G.p.y, r, (e) => l.push(e)); return l; }
@@ -28,6 +31,11 @@ const WIRKEN = {
     emit(G, 'blitz', { x0: G.p.x, y0: G.p.y, x1: z.x, y1: z.y, farbe: '#6fdcff', dick: true });
     treffer(G, z, w.dmg, { src: 'blitz', farbe: '#8fe8ff', kick: 3 });
     kette(G, z, w.n + G.zusatz - 1, w.dmg, 'blitz', new Set([z]), w.evo ? 0.5 : 0);
+    if (G.bund.ueberspannung) for (const q of G.zonen) {
+      if (q.art !== 'turm' || q.von !== G.ich) continue;
+      const e = G.gitter.nearest(q.x, q.y, 10); if (!e) continue;
+      emit(G, 'blitz', { x0: q.x, y0: q.y, x1: e.x, y1: e.y, farbe: '#ffe08a', dick: true }); treffer(G, e, w.dmg * 1.1, { src: 'blitz', farbe: '#ffe08a', kick: 3 }); kette(G, e, 2, w.dmg * 0.8, 'blitz', new Set([e]));
+    }
   },
   lanze(G, w) {
     const p = G.p, z = dichtestes(G, 13, 2) , n = w.n + (G.zusatz >> 1); if (!z) return false;
@@ -38,6 +46,7 @@ const WIRKEN = {
         const dreh = pick([-1, 1]) * 1.1;
         G.strahlen.push({ a, dreh, t: 0, dauer: 1.5 * G.stats.dur, takt: 0, len, breite, dmg: w.dmg * 0.34, farbe: '#fff08a', src: 'lanze' });
       } else strahl(G, p.x, p.y, a, len, breite, w.dmg, '#fff08a', 'lanze');
+      if (G.bund.glutbahn && G.zonen.length < ZONEN_VOLL) for (let d = 2.5; d < len; d += 2.9) zone(G, { art: 'feuer', x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, r: 1.35 * G.stats.area, dmg: w.dmg * 0.16, takt: 0.4, dauer: 2.4, src: 'lanze' });
     }
     G.shake = Math.min(0.5, G.shake + 0.1);
   },
@@ -50,6 +59,7 @@ const WIRKEN = {
       spaeter(G, t, (g) => {
         flaeche(g, x, y, R, w.dmg, { src: 'meteor', farbe: '#ff8a4a', kick: 13, weg: true, brennt: { t: 2, dps: w.dmg * 0.12 } });
         emit(g, 'beben', { x, y, r: R, farbe: '#ff6a2a' }); wucht(g, 0.03, 0.22);
+        if (g.bund.vulkan) reisseAuf(g, x, y, R, w.dmg);
         if (w.evo) { zone(g, { art: 'feuer', x, y, r: R * 0.85, dmg: w.dmg * 0.13, takt: 0.35, dauer: 3.5, src: 'meteor' }); for (let k = 0; k < 5; k++) schuss(g, { x, y, a: rnd(0, TAU), v: 13, dmg: w.dmg * 0.35, farbe: '#ff8a4a', durch: 2, dauer: 0.5, src: 'meteor' }); }
       });
     }
@@ -71,7 +81,8 @@ const WIRKEN = {
   },
   sichel(G, w) {
     const p = G.p, n = w.n + G.zusatz, z = G.gitter.nearest(p.x, p.y, 11), a0 = z ? Math.atan2(z.y - p.y, z.x - p.x) : p.face;
-    for (let i = 0; i < n; i++) schuss(G, { x: p.x, y: p.y, a: a0 + (i * TAU) / n, v: 15, kehrt: 0.55, doppelt: w.evo, dauer: 3, durch: 999, r: 0.75 * G.stats.area * (w.evo ? 1.8 : 1), s: 1.25 * G.stats.area * (w.evo ? 1.8 : 1), dmg: w.dmg, modell: 'sichel', farbe: '#dfe8ff', spin: 16, liegt: true, src: 'sichel', kick: 4 });
+    for (let i = 0; i < n; i++) schuss(G, { x: p.x, y: p.y, a: a0 + (i * TAU) / n, v: 15, kehrt: 0.55, doppelt: w.evo, dauer: 3, durch: 999, r: 0.75 * G.stats.area * (w.evo ? 1.8 : 1), s: 1.25 * G.stats.area * (w.evo ? 1.8 : 1), dmg: w.dmg, modell: 'sichel', farbe: '#dfe8ff', spin: 16, liegt: true, src: 'sichel', kick: 4,
+      beiEnde: G.bund.mondfang ? (g, s) => { if (!s.zurueck) return; const q = g.p, r = 2.5 * g.stats.area; flaeche(g, q.x, q.y, r, w.dmg * 0.55, { src: 'sichel', farbe: '#dfe8ff', kick: 7, weg: true }); emit(g, 'hieb', { x: q.x, y: q.y, a: s.t * 9, r, richtung: 1, farbe: '#dfe8ff', breit: TAU }); } : null });
   },
   sporen(G, w) {
     let los = false;
@@ -109,7 +120,8 @@ const WIRKEN = {
     const a0 = Math.atan2(z.y - p.y, z.x - p.x), n = w.n + (G.zusatz >> 1), R = (w.evo ? 2 : 1.3) * G.stats.area;
     for (let i = 0; i < n; i++) schuss(G, {
       x: p.x, y: p.y, a: a0 + (i * TAU) / n, v: 15, sucht: 14, dmg: w.dmg, r: 0.6, durch: (w.evo ? 8 : 4) + w.stufe, dauer: w.evo ? 4 : 2.6, modell: 'wurfhammer', spin: 15, liegt: true, s: 1.1 * G.stats.area, farbe: '#ffb04a', src: 'hammer', kick: 9,
-      beiTreffer: (g, s, e) => { s.ziel = null; flaeche(g, e.x, e.y, R, w.dmg * (w.evo ? 0.45 : 0.35), { src: 'hammer', farbe: '#ffb04a', kick: 5, weg: true }); emit(g, w.evo ? 'beben' : 'platzer', { x: e.x, y: e.y, r: R, farbe: '#ff9a3a' }); },
+      beiTreffer: (g, s, e) => { s.ziel = null; flaeche(g, e.x, e.y, R, w.dmg * (w.evo ? 0.45 : 0.35), { src: 'hammer', farbe: '#ffb04a', kick: 5, weg: true }); emit(g, w.evo ? 'beben' : 'platzer', { x: e.x, y: e.y, r: R, farbe: '#ff9a3a' });
+        if (g.bund.schmiede) for (let k = 0; k < 2; k++) schuss(g, { x: e.x, y: e.y, a: rnd(0, TAU), v: 12, sucht: 8, dmg: w.dmg * 0.8, modell: 'splitter', s: 0.8, farbe: '#ffcf5a', dauer: 1.1, src: 'funken', kick: 2 }).getroffen.add(e); },
     });
   },
   // ---------------------------------------------------------------- Liss
@@ -124,6 +136,7 @@ const WIRKEN = {
       const o = G.spur.find((q) => q.t >= G.zeit - 0.55 * (i + 1)) ?? G.p, { x, y } = o, z = G.gitter.nearest(x, y, r + 0.5); if (!z) continue; los = true;
       const a = Math.atan2(z.y - y, z.x - x);
       flaeche(G, x, y, r, w.dmg, { src: 'echo', farbe: '#8fdcff', kick: 5, weg: true }); emit(G, 'hieb', { x, y, a, r, richtung: i % 2 ? -1 : 1, farbe: '#58c8ff', breit: TAU }); emit(G, 'spur', { x, y, farbe: '#58c8ff' });
+      if (G.bund.schattensturm && i < 2 && G.zonen.length < ZONEN_VOLL) zone(G, { art: 'sturm', x, y, r: 1.3 * G.stats.area, dmg: werte(G, 'sturm').dmg * 0.45, takt: 0.3, dauer: 1.5, src: 'sturm', farbe: '#58c8ff' });
       if (w.evo) schuss(G, { x, y, a, v: 18, dmg: w.dmg * 0.7, r: 0.55, durch: 5, dauer: 0.5, modell: 'sichel', liegt: true, farbe: '#8fdcff', src: 'echo', s: 0.9 });
     }
     return los;
@@ -137,7 +150,9 @@ const WIRKEN = {
   ranken(G, w) {
     const p = G.p, nah = ziele(G, 7 * G.stats.area).sort((a, b) => (a.x - p.x) ** 2 + (a.y - p.y) ** 2 - (b.x - p.x) ** 2 - (b.y - p.y) ** 2).slice(0, w.n + G.zusatz); if (!nah.length) return false;
     const halt = w.evo ? { t: 1.6, f: 0.1 } : { t: 0.8, f: 0.5 }, gepackt = new Set(nah); let n = 0;
-    const packe = (e, von, dmg) => { n++; emit(G, 'blitz', { x0: von.x, y0: von.y, x1: e.x, y1: e.y, farbe: '#7de05a', dick: true }); treffer(G, e, dmg, { src: 'ranken', farbe: '#a8f07a', langsam: halt, kx: p.x - e.x, ky: p.y - e.y, kick: 4 }); };
+    const packe = (e, von, dmg) => { n++; emit(G, 'blitz', { x0: von.x, y0: von.y, x1: e.x, y1: e.y, farbe: '#7de05a', dick: true }); treffer(G, e, dmg, { src: 'ranken', farbe: '#a8f07a', langsam: halt, kx: p.x - e.x, ky: p.y - e.y, kick: 4 });
+      if (G.bund.dornranken) { emit(G, 'dorn', { x: e.x, y: e.y, s: 1.15 * G.stats.area }); flaeche(G, e.x, e.y, 1.5 * G.stats.area, dmg * 0.35, { src: 'dornen', farbe: '#b8f06a', kick: 4, weg: true }); }
+    };
     for (const e of nah) { packe(e, p, w.dmg); if (w.evo) { const q = G.gitter.nearest(e.x, e.y, 4.5, gepackt); if (q) { gepackt.add(q); packe(q, e, w.dmg * 0.7); } } }
     heile(G, n * (0.5 + w.stufe * 0.12));
   },
@@ -164,12 +179,27 @@ const WIRKEN = {
   },
 };
 
+/** Bündnis Vulkanschlag: Vom Einschlag laufen drei Spalten nach außen. */
+function reisseAuf(G, x, y, R, dmg) {
+  const a0 = rnd(0, TAU), r = 1.05 * G.stats.area;
+  for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) {
+    const a = a0 + (k * TAU) / 3 + (i - 1) * 0.1, d = R * 0.7 + i * 1.35, sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d;
+    spaeter(G, 0.05 + i * 0.07, (g) => { flaeche(g, sx, sy, r, dmg * 0.4, { src: 'spalte', farbe: '#ff8a3a', kick: 4, weg: true }); emit(g, 'platzer', { x: sx, y: sy, r, farbe: '#ff7a2a' }); if (i === 2 && g.zonen.length < ZONEN_VOLL) zone(g, { art: 'feuer', x: sx, y: sy, r, dmg: dmg * 0.08, takt: 0.4, dauer: 1.8, src: 'spalte' }); });
+  }
+}
+/** Bündnis Geisterlicht: Wer vergiftet ist, zerplatzt im Licht. */
+function entzuende(G, s, e) {
+  if (!e.gift) return;
+  flaeche(G, e.x, e.y, 1.6 * G.stats.area, s.dmg * 0.9, { src: 'irrlicht', farbe: '#d0ff5a', kick: 3, weg: true }); emit(G, 'platzer', { x: e.x, y: e.y, r: 1.6, farbe: '#d0ff5a' });
+}
+
 /** Lockpilz: zieht Gegner an, platzt am Ende. Aus einem Mutterpilz wachsen kleine nach. */
 function legePilz(G, x, y, dmg, s, mutter) {
   const dauer = 1.5, r = 3.3 * s * G.stats.area;
   zone(G, { art: 'pilz', x, y, r, dmg: 0, takt: 9, dauer, dauerFest: true, src: 'pilz', tick: (g, z, dt) => g.gitter.query(z.x, z.y, z.r, (e) => { const dx = z.x - e.x, dy = z.y - e.y, l = Math.hypot(dx, dy); if (l > 0.7) { const f = (4.5 / Math.sqrt(e.masse)) * dt / l; e.x += dx * f; e.y += dy * f; } }) });
   spaeter(G, dauer, (g) => {
     flaeche(g, x, y, r * 0.85, dmg, { src: 'pilz', farbe: '#ff9aa8', kick: 12, weg: true, brennt: { t: 3, dps: dmg * 0.1, gift: true } }); emit(g, 'beben', { x, y, r: r * 0.85, farbe: '#ff7a8a' }); wucht(g, 0, 0.12 * s);
+    if (g.bund.faulbluete && g.zonen.length < ZONEN_VOLL) zone(g, { art: 'gift', x, y, r: r * 0.75, dmg: werte(g, 'sporen').dmg * 0.9, takt: 0.4, dauer: 3, src: 'sporen', farbe: '#d0ff5a', langsam: { t: 0.5, f: 0.7 } });
     if (mutter) for (let i = 0; i < 3; i++) { const a = rnd(0, TAU); legePilz(g, x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6, dmg * 0.5, 0.65, false); }
   });
 }
@@ -179,6 +209,7 @@ function rolleZahnrad(G, x, y, a, w, paar) {
   schuss(G, { x, y, a, v: 11, dmg: w.dmg, r: 0.6 * G.stats.area, s: 1.2 * G.stats.area, durch: w.evo ? 25 : 5 + w.stufe * 2, dauer: w.evo ? 4 : 2.8, modell: 'zahnrad', spin: 17, liegt: true, h: 0.45, farbe: '#ffd98a', src: 'zahnrad', kick: 5,
     beiTreffer: (g, s, e) => {
       const n = Math.atan2(s.y - e.y, s.x - e.x) + rnd(-0.9, 0.9); s.vx = Math.cos(n) * s.v; s.vy = Math.sin(n) * s.v;
+      if (g.bund.stromrad && Math.random() < 0.6) kette(g, e, 2, w.dmg * 0.55, 'blitz', new Set([e]));
       if (paar) { paar = false; rolleZahnrad(g, s.x, s.y, n + 2.1, w, false); }
     } });
 }
@@ -220,6 +251,10 @@ function klingen(G, dt) {
   if (!G.faehigkeiten.klingen) return;
   const w = werte(G, 'klingen'), p = G.p;
   G.klingenWinkel += dt * 3.3;
+  if (G.bund.klingenregen && (G.bundTakt -= dt) <= 0) {
+    G.bundTakt = 2 * G.stats.cd; const n = w.n + G.zusatz + 5, r = 1.2;
+    for (let i = 0; i < n; i++) { const a = G.klingenWinkel + (i * TAU) / n; schuss(G, { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, a, v: 19, dmg: w.dmg * 2.6, r: 0.4, durch: 3, dauer: 0.5, modell: 'feder', farbe: '#ffe08a', s: 1.1, src: 'klingen', kick: 3 }); }
+  }
   const ringe = w.evo ? [[2.5, 1], [4.3, -0.8]] : [[2.5, 1]];
   for (const [R, dreh] of ringe) {
     const n = w.n + G.zusatz + (R > 3 ? 2 : 0), r = R * G.stats.area;
@@ -241,7 +276,7 @@ function lichter(G, dt) {
     if (l.cd > 0) return;
     const z = G.gitter.nearest(l.x, l.y, 10); if (!z) { l.cd = 0.2; return; }
     l.cd = w.cd * G.stats.cd; l.a = Math.atan2(z.y - l.y, z.x - l.x);
-    for (let j = 0; j < (w.evo ? 3 : 1); j++) schuss(G, { x: l.x, y: l.y, h: 1.4, a: l.a + (w.evo ? (j - 1) * 0.16 : 0), v: 17, dmg: w.dmg, modell: 'kugel', s: 0.5, farbe: '#bfe4ff', dauer: 0.8, src: 'irrlicht', sucht: 2 });
+    for (let j = 0; j < (w.evo ? 3 : 1); j++) schuss(G, { x: l.x, y: l.y, h: 1.4, a: l.a + (w.evo ? (j - 1) * 0.16 : 0), v: 17, dmg: w.dmg, modell: 'kugel', s: 0.5, farbe: '#bfe4ff', dauer: 0.8, src: 'irrlicht', sucht: 2, beiTreffer: G.bund.geisterlicht ? entzuende : null });
   });
   if (w.evo && G.kills - (G.chorKills || 0) >= 10) { G.chorKills = G.kills; heile(G, 2.5); }
 }
@@ -253,7 +288,8 @@ export function bewegeMinen(G, dt) {
     if (m.t < 0.45 || !G.gitter.nearest(m.x, m.y, 0.75)) return;
     m.tot = true;
     const R = 2.2 * G.stats.area;
-    flaeche(G, m.x, m.y, R, m.dmg, { src: 'minen', farbe: '#ff9ae8', kick: 10, weg: true });
+    flaeche(G, m.x, m.y, R, m.dmg * (G.bund.frostminen ? 1.35 : 1), { src: 'minen', farbe: '#ff9ae8', kick: 10, weg: true, ...(G.bund.frostminen && { frost: 1.1 * G.stats.dur, langsam: { t: 2.5, f: 0.45 } }) });
+    if (G.bund.frostminen) emit(G, 'frost', { x: m.x, y: m.y, r: R });
     emit(G, 'beben', { x: m.x, y: m.y, r: R, farbe: '#ff7ae0' }); wucht(G, 0, 0.09);
     if (m.evo) for (let i = 0; i < 3; i++) schuss(G, { x: m.x, y: m.y, a: rnd(0, TAU), v: 12, dmg: m.dmg * 0.4, farbe: '#ff9ae8', dauer: 0.45, durch: 1, src: 'minen', beiEnde: (g, s) => { if (Math.random() < 0.3) legeMine(g, s.x, s.y, m.w); } });
   });

@@ -6,6 +6,7 @@ import { zieheAngebote, nimmAngebot } from '../game/js/spiel/aufstieg.js';
 import { wirkeQ, wirkeR } from '../game/js/spiel/held.js';
 import { neuerGegner } from '../game/js/spiel/schwarm.js';
 import { FAEHIGKEITEN, PASSIVE, MAX_STUFE } from '../game/js/daten/ausbau.js';
+import { buendeVon } from '../game/js/daten/buende.js';
 import { BAUM, WEG_AB, besitzer } from '../game/js/daten/baum.js';
 import { HELDEN } from '../game/js/daten/helden.js';
 
@@ -41,7 +42,7 @@ test('Angebote kommen nur aus dem Baum des Helden, nie doppelt', () => {
     const G = createGame(h.id, {}, 4), B = BAUM[h.id]; G.p.stufe = 20;
     for (let i = 0; i < 90; i++) {
       const a = zieheAngebote(G); assert.ok(a.length >= 2 && a.length <= 3); assert.equal(new Set(a.map((x) => x.art + x.id + (x.weg || ''))).size, a.length);
-      for (const x of a) assert.ok(['held', 'q', 'r', 'heilung', 'gold', ...B.faehigkeiten, ...B.passive].includes(x.id), `${h.id}: ${x.id}`);
+      for (const x of a) assert.ok(['held', 'q', 'r', 'heilung', 'gold', ...B.faehigkeiten, ...B.passive, ...buendeVon(h.id)].includes(x.id), `${h.id}: ${x.id}`);
       nimmAngebot(G, a[i % a.length]);
       assert.ok(Object.values(G.faehigkeiten).every((s) => s <= MAX_STUFE));
     }

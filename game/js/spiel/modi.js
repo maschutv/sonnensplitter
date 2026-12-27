@@ -12,7 +12,7 @@ import { WELTEN, STAGE_TIME, TAKTE } from '../daten/welten.js';
 import { GEGNER } from '../daten/gegner.js';
 import { LEVEL, NAECHTE, REGELN, mischungFuer, wellenarten } from '../daten/modi.js';
 import { hindernis } from './gelaende.js';
-import { emit, warnung, flaeche, wucht } from './kampf.js';
+import { emit, haerte, warnung, flaeche, wucht } from './kampf.js';
 import { kaempfende } from './spieler.js';
 import { rufeBoss } from './bosse.js';
 
@@ -91,14 +91,7 @@ const ABLAUF = {
     betrete(G) {
       const l = LEVEL[G.modus.welt]; Object.assign(G.schwer, l.schwer);
       for (const id of G.modus.regeln) for (const [k, f] of Object.entries(REGELN[id].schwer || {})) G.schwer[k] *= f;
-      gibStartkarten(G, l.start + 2); G.hagelTakt = 6;
-    },
-    schritt(G, dt) {
-      if (!G.modus.regeln.some((id) => REGELN[id].hagel) || G.bossTot || (G.hagelTakt -= dt) > 0) return;
-      G.hagelTakt = rnd(0.5, 1.1); const l = kaempfende(G); if (!l.length) return;
-      const { p } = pick(l), x = p.x + rnd(-10, 10), y = p.y + rnd(-8, 8), r = 2.3;
-      emit(G, 'meteor', { x, y, r, dauer: 1.1, feind: true });
-      warnung(G, { form: 'kreis', x, y, r, dauer: 1.1, dmg: 13, danach: (g) => { emit(g, 'beben', { x, y, r, farbe: '#ff8126' }); flaeche(g, x, y, r, 70 * g.schwer.hp, { src: 'hagel', farbe: '#ff8a4a', kick: 10, weg: true }); wucht(g, 0, 0.1); } });
+      gibStartkarten(G, l.start + 2);
     },
     kopf: () => 'Tagesprobe',
   },
@@ -109,6 +102,15 @@ export const neueHaerte = (G) => {
   const n = G.spieler.length - 1; // mehr Spieler: zähere und zahlreichere Gegner
   G.schwer = { ...NORMAL }; G.gruppe = { hp: 1 + n * 0.55, zahl: 1 + n * 0.22 };
 };
+
+/** Sternhagel der Tagesprobe und Pakt „Himmelszorn“: Meteore treffen Freund und Feind. */
+export function himmel(G, dt) {
+  if (!(G.pakt.hagel || G.modus.regeln?.some((id) => REGELN[id].hagel)) || G.bossTot || (G.hagelTakt -= dt) > 0) return;
+  G.hagelTakt = rnd(0.5, 1.1); const l = kaempfende(G); if (!l.length) return;
+  const { p } = pick(l), x = p.x + rnd(-10, 10), y = p.y + rnd(-8, 8), r = 2.3;
+  emit(G, 'meteor', { x, y, r, dauer: 1.1, feind: true });
+  warnung(G, { form: 'kreis', x, y, r, dauer: 1.1, dmg: 13, danach: (g) => { emit(g, 'beben', { x, y, r, farbe: '#ff8126' }); flaeche(g, x, y, r, 70 * haerte(g, 'hp'), { src: 'hagel', farbe: '#ff8a4a', kick: 10, weg: true }); wucht(g, 0, 0.1); } });
+}
 
 /** Karten zu Beginn zählen wie erreichte Stufen. */
 function gibStartkarten(G, n) { for (const s of G.spieler) { s.startkarten += n; s.p.stufe += n; } }

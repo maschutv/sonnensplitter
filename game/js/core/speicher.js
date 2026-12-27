@@ -6,6 +6,8 @@ import { HELDEN } from '../daten/helden.js';
 import { ERFOLGE } from '../daten/erfolge.js';
 import { KRAEFTE } from '../daten/kraefte.js';
 import { WELTEN } from '../daten/welten.js';
+import { BEGLEITER } from '../daten/begleiter.js';
+import { PAKT_IDS, reinePakte } from '../daten/pakte.js';
 import { MODI, LEVEL } from '../daten/modi.js';
 import { saubererText, NAME_MAX } from './text.js';
 
@@ -51,7 +53,7 @@ function pruefeSchrein(r, held) {
 /** Zähler für Erfolge. Ältere Spielstände kennen nur Bestwerte; die Gegner des besten Laufs zählen als Anfang. */
 function pruefeTaten(t, r) {
   const z = (k, max, std = 0) => ganz(t[k], 0, max, std);
-  return { kills: z('kills', 1e9, ganz(r.rekord?.kills, 0, 1e7, 0)), alphas: z('alphas', 1e7), sterne: z('sterne', 1e7), auftraege: z('auftraege', 1e7), fuersten: z('fuersten', 1e7), stufe: z('stufe', 1e4), rausch: z('rausch', 1e7), kraefte: z('kraefte', 2 ** (KRAEFTE.length - 1) - 1), sieger: z('sieger', 2 ** HELDEN.length - 1) };
+  return { kills: z('kills', 1e9, ganz(r.rekord?.kills, 0, 1e7, 0)), alphas: z('alphas', 1e7), sterne: z('sterne', 1e7), auftraege: z('auftraege', 1e7), fuersten: z('fuersten', 1e7), stufe: z('stufe', 1e4), rausch: z('rausch', 1e7), kraefte: z('kraefte', 2 ** (KRAEFTE.length - 1) - 1), sieger: z('sieger', 2 ** HELDEN.length - 1), buende: z('buende', 1e7), tiere: z('tiere', 2 ** (BEGLEITER.length - 1) - 1), pakte: z('pakte', PAKT_IDS.length) };
 }
 
 export function pruefe(roh) {
@@ -59,7 +61,7 @@ export function pruefe(roh) {
   const level = pruefeLevel(r), w = objekt(r.wahl);
   return {
     level, beste: pruefeBeste(objekt(r.beste)), taten: pruefeTaten(objekt(r.taten), r), erfolge: ERFOLGE.map((e) => e.id).filter((id) => Array.isArray(r.erfolge) && r.erfolge.includes(id)),
-    wahl: { art: MODI.some((m) => m.id === w.art) ? w.art : 'level', nr: ganz(w.nr, 0, Math.min(level, LEVEL.length - 1), Math.min(level, LEVEL.length - 1)), welt: ganz(w.welt, 0, Math.min(level, WELTEN.length - 1), 0) },
+    wahl: { art: MODI.some((m) => m.id === w.art) ? w.art : 'level', nr: ganz(w.nr, 0, Math.min(level, LEVEL.length - 1), Math.min(level, LEVEL.length - 1)), welt: ganz(w.welt, 0, Math.min(level, WELTEN.length - 1), 0), pakte: reinePakte(w.pakte) },
     schrein: pruefeSchrein(r, held), held, name: typeof r.name === 'string' ? saubererText(r.name, NAME_MAX) : '',
     rekord: { welt: ganz(r.rekord?.welt, 0, 3, 0), kills: ganz(r.rekord?.kills, 0, 1e7, 0), siege: ganz(r.rekord?.siege, 0, 1e6, 0) }, gespielt: r.gespielt === true,
     optionen: { musik: zahl(o.musik, 0, 1, 0.5), klang: zahl(o.klang, 0, 1, 0.7), guete: GUETE.includes(o.guete) ? o.guete : 'hoch', wackeln: o.wackeln !== false, zahlen: o.zahlen !== false, vollbild: o.vollbild === true },

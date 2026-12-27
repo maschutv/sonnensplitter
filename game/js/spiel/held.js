@@ -2,9 +2,9 @@
 
 import { damp, turnTo, rnd, TAU, clamp, pick } from '../core/util.js';
 import { MAX_STUFE } from '../daten/ausbau.js';
-import { schiebeHeraus, untergrund } from './gelaende.js';
+import { schiebeHeraus, untergrund, RADIUS } from './gelaende.js';
 import { als, lebende } from './spieler.js';
-import { emit, wucht, treffer, flaeche, schuss, zone, spaeter, heile, verletze } from './kampf.js';
+import { emit, haerte, wucht, treffer, flaeche, schuss, zone, spaeter, heile, verletze } from './kampf.js';
 
 const ROLL_ZEIT = 0.22, ROLL_WEG = 5.4, ROLL_LADEN = 2.1;
 
@@ -12,7 +12,7 @@ export function neuerHeld(S) {
   return {
     x: 0, y: 0, zielX: 0, zielY: 6, vx: 0, vy: 0, mx: 0, my: 0, r: 0.42, face: Math.PI / 2, blick: Math.PI / 2, hp: S.hp, schutz: 1.2,
     roll: 0, rollA: 0, rollen: S.dash, rollLaden: 0,
-    cdAngriff: 0, serie: 0, angriff: null, qCd: 0, qFrei: 0, ult: 0, rAktiv: 0, sprung: null, tempo: 0, imFluss: false, glutTakt: 0, stufe: 1, unten: false, rettung: 0,
+    cdAngriff: 0, serie: 0, angriff: null, qCd: 0, qFrei: 0, ult: 0, rAktiv: 0, sprung: null, tempo: 0, imFluss: false, glutTakt: 0, stufe: 1, unten: false, rettung: 0, stuerze: 0,
   };
 }
 
@@ -24,7 +24,7 @@ export function bewegeHeld(G, dt, eingabe) {
   if (p.rAktiv > 0) { p.rAktiv -= dt; ULT[G.held.id].tick?.(G, dt); if (p.rAktiv <= 0) { p.rAktiv = 0; ULT[G.held.id].ende?.(G); emit(G, 'ultEnde', {}); } }
   if (p.qFrei > 0 && (p.qFrei -= dt) <= 0) { p.qFrei = 0; p.qCd = p.qMax = ladezeitQ(G); } // zweiter Sprung verfallen
   if (p.rollen < S.dash) { p.rollLaden += dt; if (p.rollLaden >= ROLL_LADEN) { p.rollLaden = 0; p.rollen++; } }
-  if (S.regen > 0 && p.hp > 0) p.hp = Math.min(S.hp, p.hp + S.regen * dt);
+  if (S.regen > 0 && p.hp > 0) p.hp = Math.min(S.hp, p.hp + S.regen * G.pakt.heilung * dt);
 
   p.zielX = eingabe.zielX ?? p.x + Math.cos(p.face) * 6;
   p.zielY = eingabe.zielY ?? p.y + Math.sin(p.face) * 6;
@@ -32,7 +32,7 @@ export function bewegeHeld(G, dt, eingabe) {
 
   const unter = untergrund(G.T, p.x, p.y);
   p.imFluss = unter === 'fluss' && !p.sprung;
-  if (p.imFluss && G.welt.fluss.schaden) { p.glutTakt -= dt; if (p.glutTakt <= 0) { p.glutTakt = 0.6; verletze(G, G.welt.fluss.schaden / G.schwer.dmg + S.armor, p.x, p.y - 0.1); } }
+  if (p.imFluss && G.welt.fluss.schaden) { p.glutTakt -= dt; if (p.glutTakt <= 0) { p.glutTakt = 0.6; verletze(G, G.welt.fluss.schaden / haerte(G, 'dmg') + S.armor, p.x, p.y - 0.1); } }
 
   bewegeFigur(G, dt, eingabe);
   grundangriff(G, dt);
@@ -71,6 +71,17 @@ export function bewegeFigur(G, dt, eingabe) {
   if (p.tempo > 0.6 && p.roll <= 0) p.lauf = Math.atan2(p.my, p.mx);
   p.face = turnTo(p.face, p.roll > 0 ? p.rollA : p.angriff ? p.angriff.a : p.lauf ?? p.face, (p.angriff ? 26 : 15) * dt);
 }
+
+const GEIST_TEMPO = 0.85, GEIST_WEIT = 3.2;
+/** Ein Gefallener schwebt als Geist weiter, auch durch Gebäude. Der Gast im Online-Spiel rechnet damit ebenfalls selbst voraus. */
+export function bewegeGeist(G, dt, eingabe) {
+  const p = G.p, v = G.held.speed * GEIST_TEMPO;
+  p.mx = damp(p.mx, eingabe.x * v, 7, dt); p.my = damp(p.my, eingabe.y * v, 7, dt); p.vx = p.vy = 0; p.imFluss = false;
+  p.x += p.mx * dt; p.y += p.my * dt; const weit = Math.hypot(p.x, p.y) / (RADIUS - 1); if (weit > 1) { p.x /= weit; p.y /= weit; }
+  p.tempo = Math.hypot(p.mx, p.my); if (p.tempo > 0.6) p.lauf = Math.atan2(p.my, p.mx); p.face = turnTo(p.face, p.lauf ?? p.face, 10 * dt);
+}
+/** Seine Kälte bremst Gegner in der Nähe. */
+export function wirkeGeist(G) { const { p } = G; G.gitter.query(p.x, p.y, GEIST_WEIT, (e) => { if (e.boss) return; e.langsam = Math.max(e.langsam, 0.4); e.langsamF = 0.45; }); }
 
 export function rolle(G, eingabe) {
   const p = G.p;

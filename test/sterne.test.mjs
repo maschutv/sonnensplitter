@@ -67,7 +67,7 @@ test('Kraft, Eigenschaft und Sternschnuppe kommen beim Mitspieler an; falsche Nu
 });
 
 test('Erfolge: Symbole gibt es, gezählt und belohnt wird genau einmal', () => {
-  const da = { faehigkeit: FAEHIGKEITEN, passiv: PASSIVE, relikt: RELIKTE }; assert.equal(new Set(ERFOLGE.map((e) => e.id)).size, ERFOLGE.length);
+  const da = { faehigkeit: FAEHIGKEITEN, passiv: PASSIVE, relikt: RELIKTE, begleiter: { 'glutfuchs.3': 1 }, ei: { '': 1 } }; assert.equal(new Set(ERFOLGE.map((e) => e.id)).size, ERFOLGE.length);
   for (const e of ERFOLGE) { assert.ok(da[e.symbol[0]][e.symbol[1]], e.id); assert.ok(Number.isFinite(e.wert(pruefe(null))), e.id); assert.ok(e.wert(pruefe(null)) < e.ziel, e.id); }
   const stand = pruefe(null), T = new Taten(stand), G = spiel(); G.kills = 600; G.ev = [{ t: 'kraft', nr: 0, art: 2 }, { t: 'tod', elite: true }, { t: 'tod' }, { t: 'erfuellt' }, { t: 'bossTot' }]; T.zaehle(G); G.ev = []; T.zaehle(G);
   assert.deepEqual([stand.taten.kills, stand.taten.sterne, stand.taten.kraefte, stand.taten.alphas, stand.taten.auftraege, stand.taten.fuersten], [600, 1, 2, 1, 1, 1]); assert.equal(T.vergib().length, 0);

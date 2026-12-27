@@ -4,6 +4,19 @@ Das Programm ist nicht signiert. Windows warnt deshalb beim ersten Start: „Wei
 
 ![Aschegrund](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/aschegrund.jpg)
 
+## Neu in 1.5.0
+- **Begleiter aus dem Sternenei:** Der erste Auftrag jedes Laufs ist ein Ei. Brüte es aus und wähle Glutfuchs, Sternkauz oder Moosling. Er kämpft oder heilt für dich und wächst zweimal
+- **Bündnisse:** Bringst du zwei passende Fähigkeiten auf Stufe 3, können sie sich verbünden. Zwölf Bündnisse, drei je Held
+- **Nachtpakte:** Mach die Nacht freiwillig schwerer und kassiere mehr Sonnenstaub. Acht Pakte, frei kombinierbar, ab dem ersten geschafften Level
+- **Glanzkarten und Sternkarten:** Seltene Karten heben gleich zwei oder drei Stufen
+- **Geisterform im Mehrspieler:** Wer fällt, schwebt als Geist weiter, bremst Gegner in der Nähe und kann seinen Freunden entgegenkommen
+- **Vier neue Erfolge,** jetzt sind es 20
+- Online brauchen alle Mitspieler die neue Version
+
+| Begleiter | Nachtpakte |
+|---|---|
+| ![Begleiter](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/begleiter.jpg) | ![Nachtpakte](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/nachtpakte.jpg) |
+
 ## Neu in 1.4.0
 - **Neuer Wegweiser:** Ein großer Pfeil mit Entfernung führt zum Auftrag, dazu leuchten Pfeile am Boden vor deinen Füßen. Wird die Zeit knapp, färbt sich alles rot
 - **Sternschnuppen:** Fang sie, bevor sie verglühen, und du bekommst kurz eine von vier Sternenkräften: Sonnenriese, Zeitstille, Sternenregen oder Goldrausch

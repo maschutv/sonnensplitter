@@ -2,6 +2,7 @@
 
 import { FAEHIGKEITEN, PASSIVE } from '../daten/ausbau.js';
 import { BAUM } from '../daten/baum.js';
+import { BUENDE } from '../daten/buende.js';
 
 /** Äste, die jeder Held hat: Grundangriff, Q und R. */
 export const STAMM = ['held', 'q', 'r'];
@@ -14,6 +15,7 @@ export function beschrifte(held, id) {
   const p = PASSIVE[id]; return { name: p.name, text: p.text, farbe: p.farbe, symbol: ['passiv', id] };
 }
 export const beschrifteWeg = (held, ast, weg) => ({ ...BAUM[held.id][ast][weg], farbe: held.farbe, symbol: ['weg', `${held.id}.${ast}.${weg}`] });
+export const beschrifteBund = (id) => ({ ...BUENDE[id], farbe: '#6fe0ff', symbol: ['bund', id] });
 export function beschrifteEvo(held, id) {
   const f = FAEHIGKEITEN[id]; return f ? { name: f.evo, text: f.evoText } : { name: `${held.angriff.name}: Meister`, text: 'Dein Grundangriff erreicht seine höchste Form.' };
 }

@@ -5,6 +5,7 @@ import { Darstellung } from './grafik/darstellung.js';
 import { Klang } from './klang/klang.js';
 import { Eingabe } from './core/eingabe.js';
 import { lade, sichere, kaufe, verbuche } from './core/speicher.js';
+import { mitPaktlohn } from './daten/pakte.js';
 import { Taten } from './core/taten.js';
 import { createGame, update, naechsteWelt } from './spiel/spiel.js';
 import { Austeilung, offeneKarten } from './spiel/austeilung.js';
@@ -108,10 +109,10 @@ function waehle() {
 
 const STAUB_MAX = 20000; // online meldet der Gastgeber den Fund; mehr ist in keinem Lauf möglich
 function abschluss(sieg, abgebrochen = false) {
-  modus = 'halt'; const meine = new Set((G.frei ? [G.ich] : G.spieler).map((s) => s.held.id)); // online zählt nur der eigene Held
-  for (const id of meine) stand.schrein[id].staub += Math.min(G.staub, STAUB_MAX);
-  const e = verbuche(stand, G.modus, { sieg, zeit: G.zeit, welle: G.welle, kristall: G.stein ? G.stein.hp / G.stein.maxHp : 0, kills: G.kills, welt: G.weltIdx });
-  if (sieg) taten.sieg(meine); pruefeErfolge();
+  modus = 'halt'; const meine = new Set((G.frei ? [G.ich] : G.spieler).map((s) => s.held.id)), staub = Math.min(mitPaktlohn(G.modus, G.staub), STAUB_MAX); // online zählt nur der eigene Held
+  for (const id of meine) stand.schrein[id].staub += staub;
+  const e = verbuche(stand, G.modus, { sieg, zeit: G.zeit, welle: G.welle, kristall: G.stein ? G.stein.hp / G.stein.maxHp : 0, kills: G.kills, welt: G.weltIdx }); e.staub = staub;
+  if (sieg) taten.sieg(meine, G.modus); pruefeErfolge();
   sichere(stand); anzeige.versteckt(true); schirme.ende(G, sieg, abgebrochen, e, online.runde && { gastgeber: online.gastgeber });
 }
 

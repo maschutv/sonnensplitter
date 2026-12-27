@@ -6,4 +6,5 @@ export const AUFTRAEGE = {
   pfaehle: { name: 'Reiße die Nachtpfähle nieder', text: 'Drei Pfähle rufen immer neue Gegner', ziel: 'Nachtpfahl', dauer: 55 },
   geleit: { name: 'Bring das Irrlicht heim', text: 'Es folgt seinem Weg nur, solange du nah bist', ziel: 'Irrlicht', heim: 'Heimweg', dauer: 50 },
   dieb: { name: 'Fang den Schatzdieb', text: 'Er ist schnell, also schneide ihm den Weg ab', ziel: 'Schatzdieb', dauer: 32 },
+  ei: { name: 'Brüte das Sternenei aus', text: 'Besiege Gegner in seinem Kreis, ihr Licht wärmt es', ziel: 'Sternenei', dauer: 55, kreis: 7 },
 };

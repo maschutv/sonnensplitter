@@ -3,10 +3,13 @@
 
 import { FAEHIGKEITEN, PASSIVE, MAX_STUFE } from '../daten/ausbau.js';
 import { RELIKTE } from '../daten/relikte.js';
+import { BUENDE, BUND_AB, buendeVon } from '../daten/buende.js';
+import { BEGLEITER, nummerVon } from '../daten/begleiter.js';
 import { SPIELERFARBEN } from '../grafik/darstellung.js';
-import { beschrifte, beschrifteWeg, beschrifteEvo } from './beschriftung.js';
+import { beschrifte, beschrifteWeg, beschrifteEvo, beschrifteBund } from './beschriftung.js';
 import { setzeSymbol, neu, punkte } from './symbole.js';
 
+const TITEL = { start: 'Deine Ausrüstung', ei: 'Das Sternenei schlüpft', relikt: 'Auftrag erfüllt', segen: 'Sonnensegen' };
 const SPERRE = 450; // ms: Wer beim Aufploppen noch eine Taste drückt, wählt nicht aus Versehen
 
 export class Kartenwahl {
@@ -27,11 +30,11 @@ export class Kartenwahl {
   zeige(s, { art, angebote, stufe, startkarten: uebrig, neuMischen, rest }, tu) {
     const h = this.hand(s.nr), koop = this.haende.length > 1;
     Object.assign(h, { angebote, tu, i: 0, seit: performance.now() });
-    const kopf = neu('header'), titel = art === 'relikt' ? 'Auftrag erfüllt' : art === 'segen' ? 'Sonnensegen' : art === 'start' ? 'Deine Ausrüstung' : `Stufe ${stufe}`;
-    const text = art === 'relikt' ? (koop ? 'Wähle ein Relikt.' : 'Wähle ein Relikt. Es wirkt den ganzen Lauf.') : art === 'segen' ? 'Ein Geschenk des Lichts.' : art === 'start' ? (uebrig ? `Noch ${uebrig + 1} Karten vor dem Aufbruch.` : 'Die letzte Karte vor dem Aufbruch.') : koop ? '' : 'Wähle eine Karte mit Klick oder 1, 2, 3.';
+    const kopf = neu('header'), titel = TITEL[art] ?? `Stufe ${stufe}`;
+    const text = art === 'ei' ? (koop ? 'Wähle deinen Begleiter.' : 'Wähle deinen Begleiter. Mit jedem besiegten Gegner wächst er.') : art === 'relikt' ? (koop ? 'Wähle ein Relikt.' : 'Wähle ein Relikt. Es wirkt den ganzen Lauf.') : art === 'segen' ? 'Ein Geschenk des Lichts.' : art === 'start' ? (uebrig ? `Noch ${uebrig + 1} Karten vor dem Aufbruch.` : 'Die letzte Karte vor dem Aufbruch.') : koop ? '' : 'Wähle eine Karte mit Klick oder 1, 2, 3.';
     kopf.append(neu('h2', '', koop ? `${s.name}: ${titel}` : titel)); if (text) kopf.append(neu('p', '', text));
     const karten = neu('div', 'karten'); karten.append(...angebote.map((a, i) => { const k = karte(s, a); k.onclick = () => tu.nimm(i); return k; }));
-    const fuss = neu('nav', 'fuss'), mische = neu('button', 'neu', `Neu mischen (${neuMischen})`); mische.disabled = neuMischen <= 0; mische.onclick = tu.mische; fuss.append(mische);
+    const fuss = neu('nav', 'fuss'), mische = neu('button', 'neu', `Neu mischen (${neuMischen})`); mische.disabled = neuMischen <= 0; mische.hidden = art === 'ei'; mische.onclick = tu.mische; fuss.append(mische);
     if (art === 'start' && uebrig) { const los = neu('button', '', 'Rest auslosen'); los.onclick = tu.auslosen; fuss.append(los); }
     if (rest !== undefined) { h.uhr = neu('span', 'frist'); h.bis = performance.now() + rest * 1000; fuss.append(h.uhr); }
     h.el.classList.remove('fertig'); h.el.replaceChildren(kopf, karten, fuss); this.markiere(h);
@@ -52,25 +55,34 @@ export class Kartenwahl {
 
 /** Was die nächste Stufe bringt. */
 function zuwachs(d, a) {
-  const f = FAEHIGKEITEN[a.id], i = a.stufe - 1; if (!f) return d.zuwachs ?? '';
-  if (!i) return `Entwickelt sich mit ${PASSIVE[f.passiv].name}.`;
-  return [`Schaden ${f.dmg[i - 1]} → ${f.dmg[i]}`, ...(f.n[i] > f.n[i - 1] ? [`Anzahl ${f.n[i - 1]} → ${f.n[i]}`] : [])].join(', ');
+  const f = FAEHIGKEITEN[a.id], i = a.stufe - 1, alt = i - 1 - (a.glanz || 0); if (!f) return d.zuwachs ?? '';
+  if (alt < 0) return `Entwickelt sich mit ${PASSIVE[f.passiv].name}.`;
+  return [`Schaden ${f.dmg[alt]} → ${f.dmg[i]}`, ...(f.n[i] > f.n[alt] ? [`Anzahl ${f.n[alt]} → ${f.n[i]}`] : [])].join(', ');
+}
+
+/** Mit welcher Fähigkeit, die der Held schon hat, sich diese verbünden kann. */
+function bundhinweis(s, id) {
+  const b = buendeVon(s.held.id).find((k) => !s.bund[k] && BUENDE[k].paar.includes(id) && BUENDE[k].paar.some((f) => f !== id && s.faehigkeiten[f])); if (!b) return '';
+  return `Bündnis mit ${FAEHIGKEITEN[BUENDE[b].paar.find((f) => f !== id)].name} ab Stufe ${BUND_AB}.`;
 }
 
 function inhalt(s, a) {
   if (a.art === 'gold') return { symbol: ['passiv', 'vielfalt'], art: 'Vorrat', name: '15 Sonnenstaub', text: 'Für den Sonnenschrein.' };
   if (a.art === 'heilung') return { symbol: ['passiv', 'herz'], art: 'Vorrat', name: 'Stärkung', text: 'Heilt 35 % deines Lebens.' };
   if (a.art === 'relikt') return { ...RELIKTE[a.id], symbol: ['relikt', a.id], art: 'Relikt', farbe: '#ffc23a' };
+  if (a.art === 'bund') return { ...beschrifteBund(a.id), art: 'Bündnis', mehr: `Aus ${BUENDE[a.id].paar.map((f) => FAEHIGKEITEN[f].name).join(' und ')}.` };
+  if (a.art === 'begleiter') { const b = BEGLEITER[nummerVon(a.id)]; return { ...b, symbol: ['begleiter', a.id], art: 'Begleiter', mehr: `Wächst zweimal: ${b.wuchs[0]}. ${b.wuchs[1]}.` }; }
   const d = beschrifte(s.held, a.id);
   if (a.art === 'weg') return { ...beschrifteWeg(s.held, a.id, a.weg), art: `Weg für ${d.taste}`, mehr: `Verändert ${d.name}. Gilt für den ganzen Lauf.` };
   if (a.art === 'evo') return { ...d, ...beschrifteEvo(s.held, a.id), farbe: '#ffc23a', art: 'Entwicklung' };
   if (a.art === 'passiv') return { ...d, art: 'Passiv' };
-  return { ...d, art: d.taste ? `Fähigkeit ${d.taste}` : a.id === 'held' ? 'Grundangriff' : a.stufe === 1 ? 'Neue Fähigkeit' : 'Fähigkeit', mehr: zuwachs(d, a) };
+  return { ...d, art: d.taste ? `Fähigkeit ${d.taste}` : a.id === 'held' ? 'Grundangriff' : a.stufe === 1 ? 'Neue Fähigkeit' : 'Fähigkeit', mehr: [zuwachs(d, a), bundhinweis(s, a.id)].filter(Boolean).join(' ') };
 }
 
+const KARTENART = { evo: 'evo', relikt: 'evo', weg: 'weg', bund: 'bund', begleiter: 'weg' };
 function karte(s, a) {
-  const c = inhalt(s, a), k = neu('button', a.art === 'evo' || a.art === 'relikt' ? 'karte evo' : a.art === 'weg' ? 'karte weg' : 'karte'); if (c.farbe) k.style.setProperty('--k', c.farbe);
+  const c = inhalt(s, a), k = neu('button', ['karte', KARTENART[a.art], a.glanz && `glanz g${a.glanz}`].filter(Boolean).join(' ')); if (a.glanz) c.art = a.glanz > 1 ? 'Sternkarte: 3 Stufen' : 'Glanzkarte: 2 Stufen'; if (c.farbe) k.style.setProperty('--k', c.farbe);
   k.append(setzeSymbol(neu('div'), ...c.symbol), neu('span', 'art', c.art), neu('b', '', c.name), neu('span', '', c.text)); if (c.mehr) k.append(neu('span', 'mehr', c.mehr));
-  if (a.art === 'faehigkeit' || a.art === 'passiv') k.append(punkte(a.stufe - 1, MAX_STUFE, a.stufe));
+  if (a.art === 'faehigkeit' || a.art === 'passiv') k.append(punkte(a.stufe - 1 - (a.glanz || 0), MAX_STUFE, a.stufe));
   return k;
 }

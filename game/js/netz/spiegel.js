@@ -10,7 +10,7 @@ import { clamp, damp, lerp, turnTo } from '../core/util.js';
 import { BOSSE, GEGNER } from '../daten/gegner.js';
 import { createGame, naechsteWelt, bewegeBeute } from '../spiel/spiel.js';
 import { werteFuer } from '../spiel/aufstieg.js';
-import { bewegeFigur, rolle, ahneQ } from '../spiel/held.js';
+import { bewegeFigur, bewegeGeist, rolle, ahneQ } from '../spiel/held.js';
 import { emit } from '../spiel/kampf.js';
 import { schiebeHeraus, untergrund } from '../spiel/gelaende.js';
 import { naechsteFigur } from '../spiel/spieler.js';
@@ -41,9 +41,9 @@ export class Spiegel {
   naechsterAbschnitt() { naechsteWelt(this.G); this.lauf.abschnitt = this.G.abschnitt; this.leere(); }
 
   /** Verbesserungen eines Mitspielers oder die eigenen. */
-  ausbau({ nr, faehigkeiten, wege, passive, evo, relikte }) {
+  ausbau({ nr, faehigkeiten, wege, passive, evo, bund, relikte }) {
     const s = this.G.spieler[nr]; if (!s) return;
-    Object.assign(s, { faehigkeiten, wege, passive, evo, relikte }); s.stats = werteFuer(this.G, s);
+    Object.assign(s, { faehigkeiten, wege, passive, evo, bund, relikte }); s.stats = werteFuer(this.G, s);
   }
 
   // ---------------------------------------------------------------- Empfangen
@@ -96,15 +96,16 @@ export class Spiegel {
     if (bestaetigt) Object.assign(p, { qCd: Math.max(0, h.qCd - (this.kopfzeit - neu.zeit)), qMax: h.qMax, qFrei: h.qFrei, rollen: h.rollen, rollLaden: h.rollLaden }); else p.qCd = Math.max(0, p.qCd - dt);
     p.zielX = ein.zielX ?? p.x + Math.cos(p.face) * 6; p.zielY = ein.zielY ?? p.y + Math.sin(p.face) * 6;
     p.angriff = h.angriff && h.angriff.t + this.kopfzeit - neu.zeit < h.angriff.dauer ? { ...h.angriff, t: h.angriff.t + this.kopfzeit - neu.zeit } : null;
-    const gelenkt = p.hp <= 0 || (ich.held.id === 'liss' && h.rAktiv > 0) || G.ergebnis; // Tausend Schnitte: der Gastgeber springt mit uns
+    const geist = p.unten && p.hp <= 0, gelenkt = (p.hp <= 0 && !geist) || (ich.held.id === 'liss' && h.rAktiv > 0) || G.ergebnis; // Tausend Schnitte: der Gastgeber springt mit uns
     if (gelenkt) {
       Object.assign(p, { roll: 0, sprung: null, hoch: 0, mx: h.mx, my: h.my, face: h.face, x: damp(p.x, h.x, 22, dt), y: damp(p.y, h.y, 22, dt) });
       this.verlauf = []; this.fehler = { x: 0, y: 0 }; return;
     }
-    p.imFluss = !p.sprung && untergrund(G.T, p.x, p.y) === 'fluss';
-    bewegeFigur(G, dt, ein);
+    if (geist) Object.assign(p, { roll: 0, sprung: null, hoch: 0, angriff: null });
+    p.imFluss = !geist && !p.sprung && untergrund(G.T, p.x, p.y) === 'fluss';
+    if (geist) bewegeGeist(G, dt, ein); else bewegeFigur(G, dt, ein);
     const weit = Math.hypot(this.fehler.x, this.fehler.y), k = weit > SPRUNG ? 1 : 1 - Math.exp(-9 * dt), dx = this.fehler.x * k, dy = this.fehler.y * k;
-    p.x += dx; p.y += dy; this.summe.x += dx; this.summe.y += dy; this.fehler.x -= dx; this.fehler.y -= dy; if (!p.sprung) schiebeHeraus(G.T, p);
+    p.x += dx; p.y += dy; this.summe.x += dx; this.summe.y += dy; this.fehler.x -= dx; this.fehler.y -= dy; if (!p.sprung && !geist) schiebeHeraus(G.T, p);
     this.verlauf.push({ zeit: this.jetzt, x: p.x, y: p.y, sx: this.summe.x, sy: this.summe.y, schnell: p.roll > 0 || !!p.sprung }); while (this.verlauf[0].zeit < this.jetzt - 1.5) this.verlauf.shift();
   }
 
@@ -188,8 +189,15 @@ export class Spiegel {
       s.klingen = a.klingen.map((q, j) => { const z = gleich ? c.klingen[j] : q; return { x: p.x + lerp(q.dx, z.dx, k), y: p.y + lerp(q.dy, z.dy, k), a: turnTo(q.a, z.a, 9 * k) }; });
       const wx = p.x - lerp(a.x, c.x, k), wy = p.y - lerp(a.y, c.y, k); // die eigene Figur ist dem Abbild voraus, ihre Begleiter ziehen mit
       s.lichter = a.lichter.map((q, j) => { const z = c.lichter[j] ?? q; return { x: lerp(q.x, z.x, k) + wx, y: lerp(q.y, z.y, k) + wy, a: q.a }; });
+      s.begleiter = this.tier(s.begleiter, a.begleiter, c.begleiter, k, wx, wy, dt);
       if (s === this.ich) this.versatz = { x: wx, y: wy };
     });
+  }
+
+  /** Begleiter wie die Irrlichter: überblendet und mit der eigenen Figur nach vorn gezogen. `an` läuft hier selbst ab. */
+  tier(alt, a, c, k, wx, wy, dt) {
+    if (!a) return null; const z = c ?? a, nah = Math.hypot(z.x - a.x, z.y - a.y) < 4, an = a.an ? 0.34 : 0;
+    return { ...a, x: (nah ? lerp(a.x, z.x, k) : a.x) + wx, y: (nah ? lerp(a.y, z.y, k) : a.y) + wy, face: turnTo(alt?.face ?? a.face, a.face, 14 * dt), an: Math.max(0, alt?.an > 0 ? alt.an - dt : an) };
   }
 
   // ---------------------------------------------------------------- Ereignisse und Beute, sobald ihre Zeit da ist

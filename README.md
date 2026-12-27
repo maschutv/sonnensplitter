@@ -35,11 +35,19 @@ Jeder Held hat eigene Fähigkeiten und einen eigenen Fertigkeitenbaum. Bei jedem
 
 ## Aufträge und Relikte
 
-| Beschützen, niederreißen, geleiten, jagen | Der Lohn: ein Relikt |
+| Beschützen, niederreißen, geleiten, jagen, ausbrüten | Der Lohn: ein Relikt |
 |---|---|
 | ![Auftrag](docs/bilder/auftrag.jpg) | ![Relikte](docs/bilder/relikte.jpg) |
 
 Mitten im Lauf warten Aufträge: Beschütze einen Sonnenkeim, reiße Nachtpfähle nieder, bring ein Irrlicht heim oder fang den Schatzdieb. Dafür wählst du eines von zwölf Relikten, zum Beispiel ein Schild, das Treffer abfängt, oder einen kleinen Stern, der für dich schießt.
+
+## Begleiter, Bündnisse, Nachtpakte
+
+| Aus dem Sternenei schlüpft ein Begleiter | Nachtpakte: mehr Gefahr, mehr Lohn |
+|---|---|
+| ![Begleiter](docs/bilder/begleiter.jpg) | ![Nachtpakte](docs/bilder/nachtpakte.jpg) |
+
+Brüte in jedem Lauf ein Sternenei aus und wähle Glutfuchs, Sternkauz oder Moosling: Er wächst mit jedem besiegten Gegner. Zwei passende Fähigkeiten auf Stufe 3 schließen ein Bündnis, etwa Meteore, die den Boden aufreißen. Und wem die Nacht zu leicht ist, der schließt Nachtpakte und bekommt dafür mehr Sonnenstaub.
 
 ## Sternschnuppen und Erfolge
 
@@ -47,7 +55,7 @@ Mitten im Lauf warten Aufträge: Beschütze einen Sonnenkeim, reiße Nachtpfähl
 |---|---|
 | ![Wegweiser](docs/bilder/wegweiser.jpg) | ![Sonnenriese](docs/bilder/sonnenriese.jpg) |
 
-Ab und zu fällt eine Sternschnuppe. Fang sie, und du wirst kurz zum Riesen, hältst die Zeit an, lässt Sterne regnen oder schlägst Sonnenstaub aus den Gegnern. Alphawesen haben eigene Eigenarten, und 16 Erfolge bringen Sonnenstaub für alle Helden.
+Ab und zu fällt eine Sternschnuppe. Fang sie, und du wirst kurz zum Riesen, hältst die Zeit an, lässt Sterne regnen oder schlägst Sonnenstaub aus den Gegnern. Alphawesen haben eigene Eigenarten, und 20 Erfolge bringen Sonnenstaub für alle Helden.
 
 ## Sechs Spielarten
 - **Level:** neun Level, jedes schwerer als das davor und mit eigenen Gegnern

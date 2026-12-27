@@ -9,6 +9,7 @@ import { ziele } from '../spiel/ziele.js';
 import { AUFTRAEGE } from '../daten/auftraege.js';
 import { ALPHAS } from '../daten/alphas.js';
 import { KRAEFTE } from '../daten/kraefte.js';
+import { BEGLEITER, TIER_MAX, reife } from '../daten/begleiter.js';
 import { xpFuer } from '../spiel/aufstieg.js';
 import { rollLadezeit } from '../spiel/held.js';
 import { flussMitte, RADIUS } from '../spiel/gelaende.js';
@@ -21,7 +22,7 @@ const $ = (s) => document.querySelector(s);
 export class Anzeige {
   constructor() {
     this.alt = {}; this.e = {};
-    for (const [k, s] of Object.entries({ hud: '#hud', xp: '#xpleiste i', stufe: '#stufe', uhr: '#uhr', welt: '#weltname', boss: '#boss', bossName: '#boss b', bossTitel: '#boss span', bossVoll: '#boss .voll', bossNach: '#boss .nach', kills: '#kills', staub: '#staub', rausch: '#rausch', rauschZahl: '#rausch b', ansage: '#ansage', karte: '#weltkarte', leben: '.leben', lebenVoll: '.leben .voll', lebenNach: '.leben .nach', lebenText: '.leben span', rollen: '#rollen', stein: '#kristall', steinVoll: '#kristall .voll', steinNach: '#kristall .nach', q: '#t-q', qZahl: '#t-q em', r: '#t-r', plan: '#karte', kopf: '#kopf', faehig: '#faehigkeiten', passiv: '#passive', relikte: '#relikte', auftrag: '#auftrag', aName: '#auftrag b', aZeit: '#auftrag em', aText: '#auftrag span', aVoll: '#auftrag .voll', kraft: '#kraft', kName: '#kraft b', kText: '#kraft span', kVoll: '#kraft .voll' })) this.e[k] = $(s);
+    for (const [k, s] of Object.entries({ hud: '#hud', xp: '#xpleiste i', stufe: '#stufe', uhr: '#uhr', welt: '#weltname', boss: '#boss', bossName: '#boss b', bossTitel: '#boss span', bossVoll: '#boss .voll', bossNach: '#boss .nach', kills: '#kills', staub: '#staub', rausch: '#rausch', rauschZahl: '#rausch b', ansage: '#ansage', karte: '#weltkarte', leben: '.leben', lebenVoll: '.leben .voll', lebenNach: '.leben .nach', lebenText: '.leben span', rollen: '#rollen', stein: '#kristall', steinVoll: '#kristall .voll', steinNach: '#kristall .nach', q: '#t-q', qZahl: '#t-q em', r: '#t-r', plan: '#karte', kopf: '#kopf', faehig: '#faehigkeiten', passiv: '#passive', relikte: '#relikte', auftrag: '#auftrag', aName: '#auftrag b', aZeit: '#auftrag em', aText: '#auftrag span', aVoll: '#auftrag .voll', kraft: '#kraft', kName: '#kraft b', kText: '#kraft span', kVoll: '#kraft .voll', tier: '#tier', tVoll: '#tier .voll' })) this.e[k] = $(s);
     this.k = this.e.plan.getContext('2d'); this.kTakt = 0; this.gruppe = new Gruppe($('#gruppe')); this.weg = new Wegweiser($('#wegweiser'));
   }
 
@@ -39,7 +40,8 @@ export class Anzeige {
     const zeile = (ziel, liste) => ziel.replaceChildren(...Object.entries(liste).map(([id, st]) => { const p = neu('div', G.evo[id] ? 'platz evo' : 'platz'); p.append(setzeSymbol(neu('div'), ...beschrifte(G.held, id).symbol), neu('b', '', G.evo[id] ? '★' : st)); return p; }));
     const eigene = Object.fromEntries(Object.entries(G.faehigkeiten).filter(([id]) => id === 'held' || !STAMM.includes(id))); // Q und R zeigen ihre Stufe an der Taste
     zeile(this.e.faehig, eigene); zeile(this.e.passiv, G.passive);
-    this.e.relikte.replaceChildren(...Object.keys(G.ich.relikte).map((id) => { const p = neu('div', 'platz'); p.append(setzeSymbol(neu('div'), 'relikt', id)); return p; }));
+    const rund = (art) => (id) => { const p = neu('div', 'platz'); p.append(setzeSymbol(neu('div'), art, id)); return p; };
+    this.e.relikte.replaceChildren(...Object.keys(G.ich.bund).map(rund('bund')), ...Object.keys(G.ich.relikte).map(rund('relikt')));
     for (const ast of ['q', 'r']) { const el = this.e[ast]; el.querySelector('b').textContent = G.faehigkeiten[ast]; const w = G.wege[ast]; setzeSymbol(el.querySelector('.symbol'), ...(w ? ['weg', `${G.held.id}.${ast}.${w}`] : [ast, G.held.id])); }
   }
 
@@ -49,12 +51,17 @@ export class Anzeige {
     for (const e of G.ev) {
       if (e.t === 'ansage') this.rufe(e.text, e.art);
       else if (e.t === 'rausch') this.rufe(`${e.n} in Folge`, 'rausch');
+      else if (e.t === 'gefallen') this.geist(G, e.nr);
+      else if (e.t === 'waechst') this.gewachsen(G, e);
       else if (e.t === 'wut') this.rufe(`${G.boss?.name ?? 'Der Fürst'} rast vor Wut`, 'gefahr');
       else if (e.t === 'boss') this.weltkarte('Nachtfürst', e.name, e.titel);
       else if (e.t === 'bossTot') this.weltkarte('Besiegt', e.name, e.tor ? 'Ein Sonnentor öffnet sich.' : 'Die Nacht hält den Atem an.');
       else if (e.t === 'welt') this.weltkarte(e.kopf, e.name, e.text);
     }
   }
+  /** Im Mehrspieler geht es nach einem Sturz als Geist weiter. */
+  geist(G, nr) { if (G.spieler.length < 2 || G.ergebnis) return; const s = G.spieler.find((q) => q.nr === nr); if (s === G.ich && G.frei) this.rufe('Du bist ein Geist: Schwebe zu deinen Freunden', 'gefahr'); else if (s) this.rufe(`${s.name} ist ein Geist und braucht Hilfe`, 'gefahr'); }
+  gewachsen(G, { nr, art, stufe }) { if (stufe > 1 && (!G.frei || nr === G.ich.nr)) this.rufe(`${BEGLEITER[art].name} wächst: ${BEGLEITER[art].wuchs[stufe - 2]}`, 'altar'); }
   /** Ortskarte noch einmal zeigen, wenn die Kartenwahl sie verdeckt hat. */
   erinnere() { if (this.ort) this.weltkarte(...this.ort); }
   weltkarte(a, b, c) { this.ort = [a, b, c]; const k = this.e.karte, n = k.cloneNode(true); n.hidden = false; n.children[0].textContent = a; n.children[1].textContent = b; n.children[2].textContent = c; n.addEventListener('animationend', () => { n.hidden = true; }); k.replaceWith(n); this.e.karte = n; }
@@ -72,7 +79,7 @@ export class Anzeige {
     [...e.rollen.children].forEach((q, i) => this.setze('rolle' + i, i < p.rollen ? 1 : i === p.rollen ? Math.round((p.rollLaden / rollLadezeit) * 20) / 20 : 0, (v) => q.style.setProperty('--v', v)));
     const q = p.qCd > 0 ? 1 - p.qCd / (p.qMax || 1) : 1; this.setze('qv', Math.round(q * 60) / 60, (v) => { e.q.style.setProperty('--v', v); e.q.classList.toggle('bereit', v >= 1); }); this.text('qZahl', p.qCd > 0 ? Math.ceil(p.qCd) : '');
     const r = p.rAktiv > 0 ? p.rAktiv / p.rMax : p.ult / 100; this.setze('rv', Math.round(r * 60) / 60, (v) => { e.r.style.setProperty('--v', v); }); this.setze('rb', p.ult >= 100, (v) => e.r.classList.toggle('bereit', v));
-    this.auftrag(G.auftrag); this.kraft(G);
+    this.auftrag(G.auftrag); this.kraft(G); this.tier(G.ich.begleiter);
     const wohin = ziele(G); this.weg.zeige(G, wohin, buehne);
     if ((this.kTakt -= dt) <= 0) { this.kTakt = 0.05; this.plan(G, wohin); }
   }
@@ -81,6 +88,12 @@ export class Anzeige {
   kraft(G) {
     const k = (G.frei ? G.ich : G.spieler.find((s) => s.kraft))?.kraft; this.setze('kraftArt', k?.art ?? 0, (art) => { this.e.kraft.hidden = !art; if (!art) return; const K = KRAEFTE[art]; this.e.kName.textContent = K.name; this.e.kText.textContent = K.text; this.e.kraft.style.setProperty('--weg', K.farbe); });
     if (k) { const anteil = k.t / KRAEFTE[k.art].dauer; this.balken('kVoll', anteil); this.setze('kKnapp', anteil < 0.25, (v) => this.e.kraft.classList.toggle('knapp', v)); }
+  }
+
+  /** Eigener Begleiter; der Balken zeigt, wie weit es bis zur nächsten Gestalt ist. */
+  tier(b) {
+    this.setze('tierDa', b ? `${BEGLEITER[b.art].id}.${b.stufe}` : '', (id) => { this.e.tier.hidden = !id; if (id) setzeSymbol(this.e.tier.firstElementChild, 'begleiter', id); }); if (!b) return;
+    this.balken('tVoll', reife(b)); this.setze('tFertig', b.stufe >= TIER_MAX, (v) => this.e.tier.classList.toggle('fertig', v));
   }
 
   /** Laufender Auftrag: Beim Sonnenkeim zeigt der Balken sein Leben, sonst den Fortschritt. */

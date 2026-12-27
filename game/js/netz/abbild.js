@@ -9,6 +9,7 @@ import { AUFTRAEGE } from '../daten/auftraege.js';
 import { HELDEN } from '../daten/helden.js';
 import { ALPHAS } from '../daten/alphas.js';
 import { KRAEFTE } from '../daten/kraefte.js';
+import { BEGLEITER, TIER_MAX, reife } from '../daten/begleiter.js';
 import { Schreiber, Leser } from './puffer.js';
 
 export const TAKT = 0.05, SICHT = 30, PAKET = 1100;
@@ -90,10 +91,11 @@ export function nummeriere(G, zaehler) { for (const name of [...LISTENNAMEN, 'be
 // ------------------------------------------------------------------ Welt und Figuren
 const zeitKurz = (s, w) => s.u16(Math.max(0, w) * 1000), liesKurz = (l) => l.u16() / 1000;
 
-function schreibeFigur(s, { p, klingen, lichter, strahlen, bluete, weg, gerettet, relikte, schildIn, kraft }) {
+function schreibeFigur(s, { p, klingen, lichter, strahlen, bluete, weg, gerettet, relikte, schildIn, kraft, begleiter: b }) {
   const an = p.angriff, sp = p.sprung;
   s.u8(flaggen(p.unten, weg, p.imFluss, an, sp, p.roll > 0, p.rAktiv > 0, bluete)).ort(p.x).ort(p.y).i16(p.mx * 1000).i16(p.my * 1000).winkel(p.face).f32(p.hp).u16(p.stufe).u8(p.ult * 2.5).u8(p.rettung * 255).u8(Math.min(5, p.schutz) * 50);
   zeitKurz(s, p.qCd); zeitKurz(s, p.qMax || 0); zeitKurz(s, p.qFrei); s.u8(p.rollen); zeitKurz(s, p.rollLaden); s.u16(gerettet).u8(flaggen(relikte.lichtschild && schildIn <= 0)).u8(kraft ? kraft.art : 0); if (kraft) zeitKurz(s, kraft.t);
+  s.u8(b ? b.art | b.stufe << 3 | (b.an > 0 ? 32 : 0) : 0); if (b) s.ort(b.x).ort(b.y).winkel(b.face).u8(teil(Math.min(1, reife(b)), 1));
   if (an) { s.winkel(an.a).u8(an.n); zeitKurz(s, an.t); zeitKurz(s, an.dauer); }
   if (sp) { s.u8(nummer(SPRUENGE, sp.art)).u8((sp.hoch || 0) * 50); zeitKurz(s, sp.t); zeitKurz(s, sp.dauer); }
   if (p.roll > 0) { zeitKurz(s, p.roll); s.winkel(p.rollA); }
@@ -103,10 +105,15 @@ function schreibeFigur(s, { p, klingen, lichter, strahlen, bluete, weg, gerettet
   s.u8(lichter.length); for (const k of lichter.slice(0, 255)) s.ort(k.x).ort(k.y).winkel(k.a);
   s.u8(strahlen.length); for (const k of strahlen.slice(0, 255)) s.winkel(k.a).u16(k.len * 100).u8(k.breite * 50).farbe(k.farbe);
 }
+function liesBegleiter(l) {
+  const k = l.u8(); if (!k) return null;
+  const art = k & 7, stufe = (k >> 3) & 3; if (!BEGLEITER[art] || !stufe || stufe > TIER_MAX) throw new RangeError('Begleiter');
+  return { art, stufe, an: hat(k, 5) ? 1 : 0, x: l.ort(), y: l.ort(), face: l.winkel(), reif: ganz(l.u8(), 1) };
+}
 function liesFigur(l) {
   const f = l.u8(), o = { unten: hat(f, 0), weg: hat(f, 1), imFluss: hat(f, 2), x: l.ort(), y: l.ort(), mx: l.i16() / 1000, my: l.i16() / 1000, face: l.winkel(), hp: l.f32(0, 1e7), stufe: l.u16(), ult: l.u8() / 2.5, rettung: l.u8() / 255, schutz: l.u8() / 50 };
   Object.assign(o, { qCd: liesKurz(l), qMax: liesKurz(l), qFrei: liesKurz(l), rollen: l.u8(), rollLaden: liesKurz(l), gerettet: l.u16(), schildIn: hat(l.u8(), 0) ? 0 : 1 });
-  const kraft = l.u8(); if (kraft >= KRAEFTE.length) throw new RangeError('Kraft'); o.kraft = kraft ? { art: kraft, t: liesKurz(l) } : null;
+  const kraft = l.u8(); if (kraft >= KRAEFTE.length) throw new RangeError('Kraft'); o.kraft = kraft ? { art: kraft, t: liesKurz(l) } : null; o.begleiter = liesBegleiter(l);
   o.angriff = hat(f, 3) ? { a: l.winkel(), n: l.u8() % 3, t: liesKurz(l), dauer: liesKurz(l) + 0.001 } : null;
   o.sprung = hat(f, 4) ? { art: l.aus(SPRUENGE), hoch: l.u8() / 50, t: liesKurz(l), dauer: liesKurz(l) + 0.001 } : null;
   if (hat(f, 5)) { o.roll = liesKurz(l); o.rollA = l.winkel(); } else o.roll = 0;
@@ -170,12 +177,12 @@ const EREIGNISSE = {
   hieb: { ...O, a: 'winkel', r: 'laenge', richtung: 'richtung', breit: 'laenge', farbe: 'farbe' }, beben: { ...O, r: 'laenge', farbe: 'farbe', gross: 'ja' }, platzer: { ...O, r: 'laenge', farbe: 'farbe' }, muendung: { ...O, farbe: 'farbe' },
   blitz: { ...L, farbe: 'farbe', dick: 'ja' }, einschlag: { ...O, farbe: 'farbe' }, schnitt: { ...L, farbe: 'farbe' }, spur: { ...O, farbe: 'farbe' }, strahl: { ...O, a: 'winkel', len: 'laenge', breite: 'laenge', farbe: 'farbe' }, frost: { ...O, r: 'laenge' },
   dorn: { ...O, s: 'laenge' }, wurzeln: { ...O, r: 'laenge' }, meteor: { ...O, r: 'laenge', dauer: 'laenge', feind: 'ja' }, rolle: { ...O, a: 'winkel' }, knapp: O, autsch: { ...O, d: 'zahl' }, heilung: { ...O, d: 'zahl' }, gerettet: O, stufe: { ...O, stufe: 'ganz' },
-  wirkt: { ...O, art: 'taste', held: 'held' }, boss: { ...O, name: 'text', titel: 'text' }, wut: { ...O, farbe: 'farbe' }, bossTot: { ...O, farbe: 'farbe', name: 'text', tor: 'ja' }, altar: O, truhe: O, sog: O, gefallen: O, stern: { ...O, dauer: 'laenge', farbe: 'farbe' }, kraft: { ...O, art: 'ganz', farbe: 'farbe' }, erfuellt: {},
+  wirkt: { ...O, art: 'taste', held: 'held' }, boss: { ...O, name: 'text', titel: 'text' }, wut: { ...O, farbe: 'farbe' }, bossTot: { ...O, farbe: 'farbe', name: 'text', tor: 'ja' }, altar: O, truhe: O, sog: O, gefallen: O, stern: { ...O, dauer: 'laenge', farbe: 'farbe' }, kraft: { ...O, art: 'ganz', farbe: 'farbe' }, waechst: { ...O, art: 'ganz', stufe: 'ganz', farbe: 'farbe' }, licht: L, erfuellt: {},
   ansage: { text: 'text', art: 'ansage' }, rausch: { n: 'ganz' }, xp: { wert: 'zahl' }, muenze: {}, ultEnde: {}, gift: {}, schnauben: O, spuckt: O, ring: O, zuender: O,
 };
 const NAMEN = Object.keys(EREIGNISSE);
 /** Kommt sicher an, auch wenn die Leitung Pakete verliert. */
-const WICHTIG = new Set(['boss', 'wut', 'bossTot', 'ansage', 'rausch', 'stufe', 'gefallen', 'gerettet', 'altar', 'truhe', 'autsch', 'heilung', 'wirkt', 'meteor', 'stern', 'kraft', 'erfuellt']);
+const WICHTIG = new Set(['boss', 'wut', 'bossTot', 'ansage', 'rausch', 'stufe', 'gefallen', 'gerettet', 'altar', 'truhe', 'autsch', 'heilung', 'wirkt', 'meteor', 'stern', 'kraft', 'waechst', 'erfuellt']);
 const PERSOENLICH = new Set(['xp', 'muenze', 'ultEnde', 'knapp', 'gift']), UEBERALL = new Set(['boss', 'bossTot', 'wut', 'altar', 'gefallen', 'ansage', 'rausch', 'stern', 'erfuellt']);
 const HOER = 26, TREFFER_JE_TAKT = 45;
 
@@ -207,6 +214,7 @@ function liesEreignisse(l, zeit) {
   while (l.rest) {
     const t = l.aus(NAMEN), wann = zeit - l.u8() / 1000, e = { t, nr: l.u8() & 3 }, felder = EREIGNISSE[t];
     for (const f in felder) e[f] = F[felder[f]][1](l);
+    if (t === 'waechst' && (!BEGLEITER[e.art] || !e.stufe || e.stufe > TIER_MAX)) throw new RangeError('Begleiter');
     liste.push({ zeit: wann, e });
   }
   return liste;

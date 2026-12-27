@@ -3,7 +3,7 @@
 import { rnd, TAU, turnTo, damp, pick } from '../core/util.js';
 import { BOSSE } from '../daten/gegner.js';
 import { schiebeHeraus } from './gelaende.js';
-import { emit, wucht, verletze, feindschuss, warnung, spaeter, zone } from './kampf.js';
+import { emit, haerte, wucht, verletze, feindschuss, warnung, spaeter, zone } from './kampf.js';
 import { neuerGegner, schwarmArt } from './schwarm.js';
 import { naechsteFigur, kaempfende, anker } from './spieler.js';
 
@@ -15,7 +15,7 @@ export function rufeBoss(G, typ = G.welt.boss) {
     typ, boss: true, name: d.name, titel: d.titel, x: p.x + Math.cos(a) * 10, y: p.y + Math.sin(a) * 10, r: d.r, s: 1, masse: d.masse, speed: d.speed, dmg: d.dmg, xp: d.xp, farbe: d.farbe, fliegt: typ === 'vesper',
     vx: 0, vy: 0, mx: 0, my: 0, face: a + Math.PI, clip: 'roar', clipT: 0, zustand: 'auftritt', zt: 1.9, blitz: 0, langsam: 0, langsamF: 1, frost: 0, brennt: 0, brennDps: 0, brennTakt: 0, auftritt: 0, h: 0, folge: 0, wut: false, unverwundbar: true,
   };
-  b.hp = b.maxHp = d.hp * G.schwer.boss * G.gruppe.hp;
+  b.hp = b.maxHp = d.hp * haerte(G, 'boss') * G.gruppe.hp;
   schiebeHeraus(G.T, b);
   G.gegner.push(b); G.boss = b;
   emit(G, 'boss', { x: b.x, y: b.y, name: b.name, titel: b.titel });
@@ -91,7 +91,7 @@ export function bewegeBoss(G, dt) {
   const b = G.boss;
   if (!b || b.dead) return;
   const p = opfer(G, b);
-  if (!b.wut && b.hp < b.maxHp * 0.5) { b.wut = true; b.speed *= 1.25; spiele(b, 'roar'); b.zustand = 'pause'; b.zt = 1.4; emit(G, 'wut', { x: b.x, y: b.y, farbe: b.farbe }); wucht(G, 0.1, 0.8); }
+  if (!b.wut && (b.hp < b.maxHp * 0.5 || (G.pakt.wut && !b.unverwundbar))) { b.wut = true; b.speed *= 1.25; spiele(b, 'roar'); b.zustand = 'pause'; b.zt = 1.4; emit(G, 'wut', { x: b.x, y: b.y, farbe: b.farbe }); wucht(G, 0.1, 0.8); }
   const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 0.01;
   b.zt -= dt;
   let vx = 0, vy = 0;

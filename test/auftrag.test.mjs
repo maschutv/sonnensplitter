@@ -30,14 +30,14 @@ test('Jede Gegnerart lebt, bewegt sich ohne ungültige Zahlen und passt in ein P
   }
 });
 
-test('Aufträge: alle vier lassen sich erfüllen und verfehlen', () => {
+test('Aufträge: alle lassen sich erfüllen und verfehlen', () => {
   for (const art in AUFTRAEGE) for (const gut of [true, false]) {
     const G = spiel(); G.gegner.length = 0; starteAuftrag(G, art); const A = G.auftrag; assert.equal(A.art, art); assert.ok(Number.isFinite(A.x + A.y));
     let ende = false; for (let t = 0; t < 120 && !ende; t += DT) {
-      if (gut) { G.p.x = A.x; G.p.y = A.y; if (art === 'schuetzen') A.hp = 100; if (t > 1) for (const e of G.gegner) if (e.auftrag) e.dead = true; } else { G.p.x = -A.x * 2 - 90; if (art === 'schuetzen' && t > 1) { A.an = true; A.hp = 0; } }
+      if (gut) { G.p.x = A.x; G.p.y = A.y; if (art === 'schuetzen') A.hp = 100; if (art === 'ei' && t > 1) { const e = neuerGegner(G, 'tintling', A.x + 1, A.y); treffer(G, e, 1e9, {}); } if (t > 1) for (const e of G.gegner) if (e.auftrag) e.dead = true; } else { G.p.x = -A.x * 2 - 90; if (art === 'schuetzen' && t > 1) { A.an = true; A.hp = 0; } }
       ende = schrittAuftrag(G, DT);
     }
-    assert.ok(ende, `${art} endet`); assert.equal(G.auftrag, null); assert.equal(G.ich.reliktOffen, gut ? 1 : 0, art); assert.ok(!G.gegner.some((e) => e.auftrag && !e.dead));
+    assert.ok(ende, `${art} endet`); assert.equal(G.auftrag, null); assert.equal(G.ich[art === 'ei' ? 'eiOffen' : 'reliktOffen'], gut ? 1 : 0, art); assert.ok(!G.gegner.some((e) => e.auftrag && !e.dead));
   }
 });
 

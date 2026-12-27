@@ -1,6 +1,7 @@
-// Aufträge im laufenden Spiel: beschützen, erobern, geleiten, jagen. Lohn ist ein Relikt für jeden Spieler.
+// Aufträge im laufenden Spiel: beschützen, erobern, geleiten, jagen, ausbrüten. Lohn ist ein Relikt für jeden Spieler,
+// beim Sternenei ein Begleiter für jeden, der noch keinen hat.
 //
-// G.auftrag: { art, x, y, r, an, rest, stand (0 bis 1), zx, zy } und beim Sonnenkeim { hp, maxHp, blitz, keim }.
+// G.auftrag: { art, x, y, r, an, rest, stand (0 bis 1), zx, zy } beim Sonnenkeim { hp, maxHp, blitz, keim }, beim Ei { ei, licht, soll }.
 // x/y ist die Stelle, auf die der Pfeil zeigt. Gegner, die zum Auftrag gehören, tragen e.auftrag.
 
 import { rnd, TAU, clamp } from '../core/util.js';
@@ -10,6 +11,7 @@ import { emit, freierPlatz, stelle, wucht } from './kampf.js';
 import { anker, lebende } from './spieler.js';
 import { neuerGegner, schwarmArt, MAX_GEGNER } from './schwarm.js';
 
+const EI_LICHT = 26; // so viele Besiegte braucht das Sternenei allein, mit Mitspielern mehr
 const nah = (G, x, y, d) => lebende(G).some(({ p }) => Math.hypot(p.x - x, p.y - y) < d);
 const eigene = (G) => G.gegner.filter((e) => e.auftrag && !e.dead);
 
@@ -46,6 +48,14 @@ const ARTEN = {
       return A.rest > 0 ? undefined : false;
     },
   },
+  ei: { // Gegner, die in seinem Kreis fallen, geben ihm ihr Licht (kampf.js)
+    beginne(G, A, m) { const p = stelle(G, m, 11, 1.2); Object.assign(A, { x: p.x, y: p.y, r: AUFTRAEGE.ei.kreis, ei: true, licht: 0, soll: Math.round(EI_LICHT * G.gruppe.zahl) }); },
+    schritt(G, A) {
+      A.an = nah(G, A.x, A.y, A.r); A.stand = Math.min(1, A.licht / A.soll); if (A.stand >= 1) return true;
+      return A.rest > 0 ? undefined : false;
+    },
+    lohn(G) { for (const s of G.spieler) if (!s.weg) { if (s.begleiter || s.eiOffen) s.reliktOffen++; else s.eiOffen++; } },
+  },
   dieb: {
     beginne(G, A, m) { const p = stelle(G, m, 10), e = neuerGegner(G, 'dieb', p.x, p.y); e.auftrag = true; A.an = true; A.x = e.x; A.y = e.y; },
     schritt(G, A) {
@@ -56,9 +66,14 @@ const ARTEN = {
   },
 };
 
-/** Startet den nächsten Auftrag; bevor sich einer wiederholt, kommen alle einmal dran. */
-export function starteAuftrag(G, art) {
-  if (!art) { if (!G.auftragTopf?.length) G.auftragTopf = Object.keys(ARTEN); [art] = G.auftragTopf.splice((Math.random() * G.auftragTopf.length) | 0, 1); }
+const brauchtEi = (G) => G.spieler.some((s) => !s.weg && !s.begleiter && !s.eiOffen);
+/** Der erste Auftrag eines Laufs ist das Sternenei. Danach kommen alle anderen einmal dran, bevor sich einer wiederholt. */
+function naechsteArt(G) {
+  if (!G.eiKam) { G.eiKam = true; if (brauchtEi(G)) return 'ei'; }
+  if (!G.auftragTopf?.length) G.auftragTopf = Object.keys(ARTEN).filter((a) => a !== 'ei' || brauchtEi(G));
+  return G.auftragTopf.splice((Math.random() * G.auftragTopf.length) | 0, 1)[0];
+}
+export function starteAuftrag(G, art = naechsteArt(G)) {
   const A = (G.auftrag = { art, x: 0, y: 0, r: 1, zx: 0, zy: 0, an: false, stand: 0, rest: AUFTRAEGE[art].dauer });
   ARTEN[art].beginne(G, A, anker(G));
   emit(G, 'ansage', { text: AUFTRAEGE[art].name, art: 'altar' }); emit(G, 'altar', { x: A.x, y: A.y });
@@ -77,7 +92,7 @@ export function schrittAuftrag(G, dt) {
   if (ergebnis === undefined) return false;
   const { x, y } = A; beendeAuftrag(G);
   if (!ergebnis) { emit(G, 'ansage', { text: 'Auftrag verfehlt', art: 'gefahr' }); return true; }
-  emit(G, 'erfuellt', {}); emit(G, 'ansage', { text: 'Auftrag erfüllt', art: 'altar' }); emit(G, 'beben', { x, y, r: 6, farbe: '#ffd45a', gross: true }); wucht(G, 0.05, 0.4);
-  G.staub += 12; for (const s of G.spieler) if (!s.weg) s.reliktOffen++;
+  emit(G, 'erfuellt', {}); emit(G, 'ansage', { text: A.ei ? 'Das Sternenei schlüpft' : 'Auftrag erfüllt', art: 'altar' }); emit(G, 'beben', { x, y, r: 6, farbe: '#ffd45a', gross: true }); wucht(G, 0.05, 0.4);
+  G.staub += 12; if (ARTEN[A.art].lohn) ARTEN[A.art].lohn(G); else for (const s of G.spieler) if (!s.weg) s.reliktOffen++;
   return true;
 }

@@ -7,7 +7,13 @@ import { als } from '../game/js/spiel/spieler.js';
 
 import { flussMitte, untergrund, FLUSS_BREITE } from '../game/js/spiel/gelaende.js';
 
-const RANG = { weg: -1, relikt: 0, evo: 0, faehigkeit: 1, passiv: 2, gold: 3, heilung: 4 };
+const RANG = { weg: -1, relikt: 0, begleiter: Math.random(), evo: 0, bund: 0, faehigkeit: 1, passiv: 2, gold: 3, heilung: 4 };
+
+/** Als Geist zum nächsten, der noch steht. */
+function schwebe(G) {
+  const { p } = G, z = G.spieler.filter((s) => s.p.hp > 0).map((s) => s.p).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0], d = z && Math.hypot(z.x - p.x, z.y - p.y);
+  return d > 1 ? { x: (z.x - p.x) / d, y: (z.y - p.y) / d } : null;
+}
 
 export function steuere(G) {
   const p = G.p; let x = 0, y = 0;
@@ -22,7 +28,7 @@ export function steuere(G) {
   let zx = null, zy = null, bd = 1e9;
   if (G.portal && (!G.beute.length || G.portal.t > 0 || G.zeit > (G.portal.robo ??= G.zeit + 8))) { zx = G.portal.x; zy = G.portal.y; }
   else if (!freund && G.beute.some((b) => b.art === 'stern')) { const b = G.beute.find((q) => q.art === 'stern'); zx = b.x; zy = b.y; }
-  else if (G.auftrag && !freund) { const A = G.auftrag, a = A.art === 'geleit' ? 0 : G.zeit * 0.5, r = { schuetzen: 2.5, geleit: 1.2, pfaehle: 2.4, dieb: 0 }[A.art]; zx = A.x + Math.cos(a) * r; zy = A.y + Math.sin(a) * r; }
+  else if (G.auftrag && !freund) { const A = G.auftrag, a = A.art === 'geleit' ? 0 : G.zeit * 0.5, r = { schuetzen: 2.5, geleit: 1.2, pfaehle: 2.4, dieb: 0, ei: 3.2 }[A.art]; zx = A.x + Math.cos(a) * r; zy = A.y + Math.sin(a) * r; }
   else if (G.altar) { zx = G.altar.x + 1.6; zy = G.altar.y; }
   else if (freund) { zx = freund.x; zy = freund.y; }
   else for (const b of G.beute) { if (lava && (ufer(b.x, b.y) !== ufer(p.x, p.y) || Math.abs(b.y - flussMitte(G.T, b.x)) < FLUSS_BREITE * 0.6)) continue; const d = Math.hypot(b.x - p.x, b.y - p.y); if (d < bd) { bd = d; zx = b.x; zy = b.y; } }
@@ -47,7 +53,7 @@ export function lauf(helden, { gekauft = {}, seed = 1, modus, maxZeit = 1500, dt
   let t0 = 0;
   while (G.zeit < maxZeit) {
     waehleKarten(G);
-    update(G, dt, G.spieler.map((s) => (s.p.hp > 0 ? als(G, s, () => steuere(G)) : null)));
+    update(G, dt, G.spieler.map((s) => als(G, s, () => (s.p.hp > 0 ? steuere(G) : schwebe(G)))));
     proSchritt?.(G);
     G.ev.length = 0;
     if (G.ergebnis) {

@@ -25,7 +25,8 @@ button:disabled { opacity: .4; cursor: default; transform: none; }
 /* neue Fähigkeiten und die Wege von Q und R */
 .s-neu { background-image: url(../assets/bilder/neu.jpg); }
 .s-wege { background-image: url(../assets/bilder/wege.jpg); }
-.s-relikte { background-image: url(../assets/bilder/relikte.jpg); }
+.s-relikte { background-image: url(../assets/bilder/relikte.jpg); } .s-tiere { background-image: url(../assets/bilder/tiere.jpg); }
+.symbol.bund { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; } #hud .symbol.bund .symbol, .knoten .symbol.bund .symbol, .karte .symbol.bund .symbol { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
 .s-passiv { background-image: url(../assets/bilder/passiv.jpg); }
 .s-helden { background-image: url(../assets/bilder/helden.jpg); }
 
@@ -107,6 +108,9 @@ button:disabled { opacity: .4; cursor: default; transform: none; }
 .modiliste { display: grid; gap: 10px; margin-top: 62px; }
 .modiliste button { text-align: left; padding: 18px 26px; font-size: 21px; }
 .modiliste button.an { background: var(--gold); color: #2a1602; }
+.modiliste .pakt { margin-top: 14px; border-left: 4px solid #a86cff; } .modiliste .pakt small { display: block; font: 500 14px/1.3 Bahnschrift, sans-serif; margin-top: 2px; opacity: .85; }
+.pakte { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .pakte button { --ecke: 10px; display: grid; grid-template-columns: 1fr auto; gap: 3px 14px; text-align: left; padding: 14px 22px; min-height: 84px; background: #251a48; border-left: 5px solid #5a4a90; } .pakte b { font-size: 21px; } .pakte em { font: 700 18px/1.3 Bahnschrift, sans-serif; color: var(--gold); } .pakte span { grid-column: 1 / -1; font: 500 15px/1.25 Bahnschrift, sans-serif; color: #d9cff2; }
+.pakte button:hover, .pakte button:focus-visible { background: #35266a; } .pakte button.an { background: #5a2460; border-left-color: #ff6ad8; } .pakte button.an b { color: #ffb8ee; }
 .moditafel { min-height: 510px; } .moditafel h3 { font: 700 46px/1 Bahnschrift, sans-serif; font-stretch: 75%; } .moditafel > p { color: #d9cff2; font-size: 18px; margin: 10px 0 24px; max-width: 58ch; }
 #modi .fuss { grid-column: 1 / -1; }
 .nacht { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; } .nacht h4 { grid-column: 1 / -1; font-size: 17px; color: var(--matt); font-weight: 600; margin-bottom: -4px; }
@@ -146,6 +150,10 @@ button:disabled { opacity: .4; cursor: default; transform: none; }
 .karte .mehr { color: #fff; margin-top: 8px; }
 .karte .punkte { margin: auto 20px 0; padding-top: 14px; } .karte .punkte i.an { background: var(--k); } .karte .punkte i.neu { background: #fff; animation: puls .7s infinite alternate; }
 .karte.weg { background: #16264a; } .karte.weg:hover, .karte.weg.an { background: #21386c; }
+.karte.bund { background: #103a4e; } .karte.bund:hover, .karte.bund.an { background: #17526d; }
+.karte.glanz { --k: #fff0a0; background: linear-gradient(112deg, #4a3a78 0 36%, #8a7ac8 48%, #4a3a78 60% 100%) 0 0 / 260% 100%; animation: hoch .32s cubic-bezier(.2, 1.3, .4, 1) backwards, schimmer 2.6s linear infinite; } .karte.glanz .art { font-weight: 700; }
+.karte.g2 { --k: #ffd23a; background-image: linear-gradient(112deg, #7a3a0e 0 36%, #e09a30 48%, #7a3a0e 60% 100%); } .karte.glanz span { color: #fff; }
+@keyframes schimmer { from { background-position: 130% 0; } to { background-position: -30% 0; } }
 .karte.evo { background: #46240a; } .karte.evo:hover { background: #683810; }
 @keyframes puls { to { opacity: .35; } }
 
@@ -162,6 +170,7 @@ button:disabled { opacity: .4; cursor: default; transform: none; }
 .knoten.evo { background: #38200f; } .knoten.evo .symbol { box-shadow: 0 0 0 2px var(--gold), 0 0 12px var(--glut); }
 .knoten.blass .symbol, .knoten.blass b, .knoten.blass span { opacity: .45; } .knoten.verbaut { opacity: .35; }
 .knoten .punkte { margin-top: 7px; }
+.buende { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .buende .knoten { background: #10303f; } .buende .knoten small { color: #8fe4ff; } .buende .knoten small.da { color: #8dff9a; }
 .wurzel { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; } .wurzel .knoten { grid-template-columns: 34px 1fr; gap: 9px; padding: 7px 9px; } .wurzel .symbol { width: 34px; height: 34px; border-radius: 5px; } .wurzel b { font-size: 15px; } .wurzel span { font-size: 12px; } .wurzel .punkte i { width: 11px; height: 5px; }
 
 .bilanz, .werte { display: grid; grid-template-columns: auto auto; gap: 34px 70px; background: var(--tafel); padding: 28px 38px; clip-path: polygon(0 18px, 18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); }
@@ -188,6 +197,7 @@ button:disabled { opacity: .4; cursor: default; transform: none; }
 #auftrag .voll { background: linear-gradient(90deg, #ff9a2e, #ffd45a); } #auftrag.keim .voll { background: linear-gradient(90deg, #35b85a, #a4f06a); } #auftrag.knapp em { color: #ff8f86; }
 #boss { width: min(620px, 46vw); margin-top: 8px; } #boss b { font-size: 25px; margin-right: 10px; } #boss span { color: #ffd0c8; } #boss .balken { height: 19px; margin-top: 6px; } #boss .voll { background: linear-gradient(90deg, #c81e4a, #ff6a4a); }
 #kristall { width: min(420px, 34vw); margin: 10px auto 0; color: #ffe2a8; font-size: 15px; } #kristall .balken { height: 15px; margin-top: 4px; } #kristall.knapp { color: #ff8f86; } #kristall.knapp .voll { background: #ff5a4a; }
+#ausbau #tier { display: grid; grid-template-columns: 54px; gap: 5px; margin-top: 6px; } #ausbau #tier[hidden] { display: none; } #ausbau #tier .symbol { width: 54px; height: 54px; border-radius: 50%; box-shadow: 0 0 0 2px #9fe8ff; } #tier .balken { width: 54px; height: 6px; } #tier .voll { background: #9fe8ff; } #tier.fertig .balken { display: none; } #ausbau #tier.fertig .symbol { box-shadow: 0 0 0 2px var(--gold), 0 0 12px var(--glut); }
 #rechts-oben { position: absolute; right: 18px; top: 26px; text-align: right; font-size: 15px; } #rechts-oben b { font-size: 19px; font-variant-numeric: tabular-nums; } #karte { border-radius: 50%; display: block; margin: 0 0 8px auto; opacity: .92; }
 #rausch { position: absolute; right: 28px; top: 300px; text-align: right; } #rausch b { display: block; font: 700 54px/.9 Bahnschrift, sans-serif; color: var(--gold); font-variant-numeric: tabular-nums; } #rausch span { color: #ffe2a8; }
 #ansage { position: absolute; left: 0; right: 0; bottom: 21%; text-align: center; }

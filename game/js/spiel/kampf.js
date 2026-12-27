@@ -28,6 +28,9 @@ export function erschuettere(G, ereignisse, p) {
   }
 }
 
+/** Wie stark ein Wert der Gegner angehoben ist: durch Spielart und Level (G.schwer) und durch Nachtpakte (G.pakt). */
+export const haerte = (G, k) => G.schwer[k] * G.pakt[k];
+
 /** Verzögerte Aktion: fn wird nach `sek` Spielzeit im Namen desselben Spielers ausgeführt. */
 export const spaeter = (G, sek, fn) => G.zeitplan.push({ t: sek, fn, von: G.ich });
 
@@ -88,6 +91,7 @@ function toete(G, e, o) {
   if (e.frost > 0 && G.evo.frost) flaeche(G, e.x, e.y, 2, 26, { src: 'frost', farbe: '#9fe8ff', kick: 4, weg: true });
   if (e.gift && G.evo.sporen && Math.random() < 0.3 && G.zonen.length < 40) zone(G, { art: 'gift', x: e.x, y: e.y, r: 1.7, dmg: 12, takt: 0.4, dauer: 2.6, src: 'sporen' });
 
+  leuchte(G, e);
   if (G.ich.relikte.blutmond && ++G.ich.blut >= 12) { G.ich.blut = 0; if (G.p.hp > 0) heile(G, 1 + G.stats.hp * 0.02); }
   if (e.boss) return; // Belohnung regelt der Bossablauf
   beute(G, e);
@@ -97,6 +101,9 @@ function toete(G, e, o) {
   }
   void o;
 }
+
+/** Ein Sternenei in der Nähe nimmt das Licht des Besiegten auf. */
+function leuchte(G, e) { const A = G.auftrag; if (A?.ei && Math.hypot(e.x - A.x, e.y - A.y) < A.r) { A.licht += e.elite ? 5 : 1; if (A.licht <= A.soll) emit(G, 'licht', { x0: e.x, y0: e.y, x1: A.x, y1: A.y }); } }
 
 /** Truhen und Portal nie in einem Gebäude oder im Fluss ablegen: Der eine wäre versperrt, der andere kann Lava führen. */
 export function freierPlatz(G, x, y, r) {
@@ -140,7 +147,7 @@ function beute(G, e) {
 export function verletze(G, dmg, x, y, p = G.p) {
   const { held, stats } = p.von;
   if (p.von.waehlt || p.schutz > 0 || p.roll > 0 || p.hp <= 0 || G.ergebnis || faengtAb(G, p)) return false;
-  let d = dmg * G.schwer.dmg * (p.von.relikte.sonnenpanzer ? 0.8 : 1) * (p.rAktiv > 0 && held.id === 'bram' ? 0.5 : 1);
+  let d = dmg * haerte(G, 'dmg') * (p.von.relikte.sonnenpanzer ? 0.8 : 1) * (p.rAktiv > 0 && held.id === 'bram' ? 0.5 : 1);
   d = Math.max(1, d - stats.armor);
   p.hp -= d;
   p.schutz = 0.55;
@@ -151,11 +158,10 @@ export function verletze(G, dmg, x, y, p = G.p) {
   emit(G, 'autsch', { x: p.x, y: p.y, d, nr: p.von.nr });
   als(G, p.von, () => stichtZurueck(G, p));
   if (p.hp <= 0 && !stehtAuf(G, p)) {
-    Object.assign(p, { hp: 0, rAktiv: 0, roll: 0, sprung: null, hoch: 0, angriff: null, unten: true, rettung: 0 }); p.von.kraft = null;
+    Object.assign(p, { hp: 0, rAktiv: 0, roll: 0, sprung: null, hoch: 0, angriff: null, unten: true, rettung: 0 }); p.von.kraft = null; p.stuerze++;
     G.zeitlupe = 0.25;
     emit(G, 'gefallen', { x: p.x, y: p.y, nr: p.von.nr });
     if (G.spieler.every((s) => s.p.hp <= 0)) G.ergebnis = 'gefallen';
-    else emit(G, 'ansage', { text: `${p.von.name} braucht Hilfe`, art: 'gefahr' });
   }
   return true;
 }
@@ -164,7 +170,7 @@ export function verletze(G, dmg, x, y, p = G.p) {
 export function verletzeStein(G, dmg) {
   const S = G.stein;
   if (!S || S.hp <= 0 || G.ergebnis || G.bossTot) return;
-  S.hp -= dmg * G.schwer.dmg; S.blitz = 1;
+  S.hp -= dmg * haerte(G, 'dmg'); S.blitz = 1;
   if (S.hp <= 0) { S.hp = 0; G.ergebnis = 'gefallen'; G.zeitlupe = 0.4; emit(G, 'beben', { x: S.x, y: S.y, r: 9, farbe: '#ffd45a', gross: true }); }
 }
 
@@ -179,7 +185,7 @@ export function trefferRunde(G, drin, dmg, x, y, stein = true) {
 
 export function heile(G, n) {
   const p = G.p, vorher = p.hp;
-  p.hp = Math.min(G.stats.hp, p.hp + n);
+  p.hp = Math.min(G.stats.hp, p.hp + n * G.pakt.heilung);
   if (p.hp - vorher >= 3) emit(G, 'heilung', { x: p.x, y: p.y, d: p.hp - vorher });
 }
 

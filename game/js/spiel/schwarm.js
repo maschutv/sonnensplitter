@@ -3,7 +3,7 @@
 import { rnd, TAU, turnTo, clamp, damp } from '../core/util.js';
 import { GEGNER, BOSSE, SCHAREN } from '../daten/gegner.js';
 import { schiebeHeraus, untergrund, RADIUS } from './gelaende.js';
-import { emit, verletze, verletzeStein, verletzeKeim, zustaende } from './kampf.js';
+import { emit, haerte, verletze, verletzeStein, verletzeKeim, zustaende } from './kampf.js';
 import { VERHALTEN } from './verhalten.js';
 import { neuesAlpha, wirkeAlpha } from './alphas.js';
 import { naechsteFigur, anker } from './spieler.js';
@@ -14,12 +14,12 @@ export const MAX_GEGNER = 330;
 export function neuerGegner(G, typ, x, y, elite = false) {
   const d = GEGNER[typ], W = G.schwer, zeit = 1 + G.stageZeit / W.reife, wo = G.frei ? naechsteFigur(G, x, y) : G.mitte;
   const e = {
-    typ, x, y, r: d.r * (elite ? 1.55 : 1) * W.groesse, s: (elite ? 1.6 : 1) * rnd(0.92, 1.1) * W.groesse, masse: d.masse * (elite ? 5 : 1), speed: d.speed * rnd(0.9, 1.12) * (elite ? 1.08 : 1) * W.tempo,
+    typ, x, y, r: d.r * (elite ? 1.55 : 1) * W.groesse, s: (elite ? 1.6 : 1) * rnd(0.92, 1.1) * W.groesse, masse: d.masse * (elite ? 5 : 1), speed: d.speed * rnd(0.9, 1.12) * (elite ? 1.08 : 1) * haerte(G, 'tempo'),
     dmg: d.dmg * (elite ? 1.35 : 1), xp: d.xp, farbe: d.farbe, fliegt: d.fliegt, elite, vx: 0, vy: 0, mx: 0, my: 0,
     face: Math.atan2(wo.y - y, wo.x - x), clip: 'move', clipT: Math.random() * 3, zustand: 'jagt', zt: rnd(0, 2), cd: rnd(1, 3), phase: Math.random() * TAU,
     blitz: 0, langsam: 0, langsamF: 1, frost: 0, brennt: 0, brennDps: 0, brennTakt: 0, auftritt: 0, h: 0, ziel: null, zielT: 0, wille: G.stein && Math.random() < 0.6 ? 'stein' : null,
   };
-  e.hp = e.maxHp = d.hp * W.hp * G.gruppe.hp * zeit * (elite ? 11 : 1);
+  e.hp = e.maxHp = d.hp * haerte(G, 'hp') * G.gruppe.hp * zeit * (elite ? 11 : 1);
   G.gegner.push(e);
   return e;
 }
@@ -50,7 +50,7 @@ export function wellen(G, dt) {
   const [mix, zahl] = ablauf(G).mischung(G);
   if (!mix) return;
   G.spawnTakt -= dt;
-  const ziel = Math.min(MAX_GEGNER, zahl * G.schwer.zahl * G.gruppe.zahl * (G.boss ? 0.3 : 1));
+  const ziel = Math.min(MAX_GEGNER, zahl * haerte(G, 'zahl') * G.gruppe.zahl * (G.boss ? 0.3 : 1));
   if (G.spawnTakt <= 0 && !G.bossTot) {
     G.spawnTakt = 0.3;
     const fehlen = ziel - G.gegner.length, n = Math.min(12, Math.ceil(fehlen * 0.09));
@@ -62,7 +62,7 @@ export function wellen(G, dt) {
   G.ereignisTakt -= dt;
   if (G.ereignisTakt <= 0 && G.stageZeit > 22) { G.ereignisTakt = rnd(17, 25); formation(G, mix); }
   if (G.stageZeit > G.naechsterElite) {
-    G.naechsterElite += G.schwer.elite;
+    G.naechsterElite += haerte(G, 'elite');
     const [x, y] = randpunkt(G, 15), arten = Object.keys(mix);
     neuesAlpha(G, arten[(Math.random() * arten.length) | 0], x, y);
   }

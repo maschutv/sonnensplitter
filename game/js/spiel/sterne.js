@@ -3,7 +3,7 @@
 
 import { rnd, TAU } from '../core/util.js';
 import { KRAEFTE, hatKraft } from '../daten/kraefte.js';
-import { emit, flaeche, spaeter, stelle, wucht } from './kampf.js';
+import { emit, haerte, flaeche, spaeter, stelle, wucht } from './kampf.js';
 import { anker } from './spieler.js';
 
 export const ERSTER_STERN = 40;
@@ -18,7 +18,7 @@ export function sternschnuppen(G, dt) {
   const [art] = G.sternTopf.splice((Math.random() * G.sternTopf.length) | 0, 1), { x, y } = stelle(G, anker(G), rnd(7, 10)), { farbe } = KRAEFTE[art];
   emit(G, 'stern', { x, y, dauer: FALL, farbe }); emit(G, 'ansage', { text: 'Eine Sternschnuppe fällt', art: 'altar' });
   spaeter(G, FALL, (g) => {
-    flaeche(g, x, y, 3.5, 90 * g.schwer.hp, { src: 'stern', farbe, kick: 16, weg: true }); emit(g, 'beben', { x, y, r: 3.5, farbe }); wucht(g, 0, 0.25);
+    flaeche(g, x, y, 3.5, 90 * haerte(g, 'hp'), { src: 'stern', farbe, kick: 16, weg: true }); emit(g, 'beben', { x, y, r: 3.5, farbe }); wucht(g, 0, 0.25);
     g.beute.push({ art: 'stern', wert: art, x, y, vx: 0, vy: 0, t: 0 });
   });
 }

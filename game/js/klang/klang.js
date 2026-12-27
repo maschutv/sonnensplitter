@@ -106,6 +106,8 @@ const KLAENGE = {
   ui_erfolg(k) { [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => k.ton({ f: hz(72 + n), zeit: 0.4, laut: 0.09, form: 'triangle', start: i * 0.09, hall: 0.8 })); },
   stern(k) { k.ton({ f: 2400, f2: 420, zeit: 1.3, laut: 0.1, hall: 0.9 }); k.zisch({ f: 5200, f2: 700, zeit: 1.3, an: 0.5, laut: 0.1, q: 3, hall: 0.6 }); },
   kraft(k) { [0, 7, 12, 19, 24, 31].forEach((n, i) => k.ton({ f: hz(62 + n), zeit: 0.55, laut: 0.11, form: 'sawtooth', filter: 3200, start: i * 0.045, hall: 0.8 })); k.ton({ f: 70, f2: 280, zeit: 0.5, laut: 0.3 }); },
+  waechst(k, e) { [0, 4, 7, 11, 14, 19].forEach((n, i) => k.ton({ f: hz(66 + n + e.stufe * 2), zeit: 0.4, laut: 0.09, form: 'triangle', start: i * 0.06, hall: 0.8 })); k.ton({ f: 900, f2: 1700, zeit: 0.16, laut: 0.08, start: 0.4 }); k.ton({ f: 1200, f2: 2100, zeit: 0.14, laut: 0.07, start: 0.56 }); },
+  licht(k) { if (k.darf('licht', 0.07)) k.ton({ f: rnd(1300, 1900), f2: 2600, zeit: 0.18, laut: 0.035, hall: 0.7 }); },
   truhe(k) { [0, 5, 9, 12, 17, 21].forEach((n, i) => k.ton({ f: hz(65 + n), zeit: 0.6, laut: 0.1, form: 'triangle', start: i * 0.07, hall: 0.9 })); },
   sog(k) { k.ton({ f: 300, f2: 1500, zeit: 0.5, laut: 0.14, hall: 0.5 }); },
   wirkt(k, e) { if (e.art === 'r') { k.ton({ f: 80, f2: 640, zeit: 0.45, laut: 0.24, form: 'sawtooth', filter: 1800, hall: 0.6 }); k.zisch({ f: 300, f2: 7000, zeit: 0.55, an: 0.3, laut: 0.25 }); KLAENGE.beben(k, { gross: true }); } else k.zisch({ f: 700, f2: 3000, zeit: 0.22, an: 0.05, laut: 0.18 }); },

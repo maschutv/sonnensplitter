@@ -19,6 +19,18 @@ Alle 22 Sekunden wechseln sich Aufträge und Sonnenaltäre ab, bis der Nachtfür
 - Beide Listen reisen online als Nummer mit: neue Einträge nur anhängen und `FASSUNG` erhöhen
 - `spiel/ziele.js` nennt die Ziele; `ui/wegweiser.js` (Bildschirm), `grafik/darstellung.js` (Boden) und die Karte zeigen sie
 
+## Nachtpakte
+`daten/pakte.js` nennt Wirkung und Lohn, `stand.wahl.pakte` die Auswahl, `modus.pakte` reist mit. `G.schwer` gehört der Spielart und wird je Welle neu gesetzt; deshalb stehen die Faktoren der Pakte getrennt in `G.pakt`, und `haerte(G, 'hp')` in `spiel/kampf.js` rechnet beides zusammen. Wer die Stärke von Gegnern braucht, fragt immer `haerte`.
+
+## Bündnisse und Glanzkarten
+Paare und Texte: `daten/buende.js`. Die Wirkung steht in `spiel/faehigkeiten.js` bei der Fähigkeit, die sie auslöst (`if (G.bund.name)`). Glanzkarten zieht `spiel/aufstieg.js`; `a.glanz` sagt, wie viele Stufen eine Karte zusätzlich bringt.
+
+## Begleiter
+Der erste Auftrag ist das Sternenei (`spiel/auftrag.js`, Art `ei`). Daten in `daten/begleiter.js`, Verhalten in `spiel/begleiter.js`, Modelle in `blender/begleiter.py` (je Gestalt eines), Symbole auf `tiere.jpg` (eine Zeile je Begleiter, drei Gestalten und das Ei).
+
+## Geisterform
+`bewegeGeist` und `wirkeGeist` in `spiel/held.js`; aufgeholfen wird in `rette` (`spiel/spiel.js`), nach jedem Sturz dauert es länger. Der Gast rechnet die Bewegung seines Geistes selbst voraus (`netz/spiegel.js`).
+
 ## Erfolge
 Liste in `daten/erfolge.js`, Zähler und Vergabe in `core/taten.js`, Anzeige in `ui/erfolge.js`. Ein neuer Erfolg braucht dort einen Eintrag mit `wert(stand)`; neue Zähler kommen in `pruefeTaten` (`core/speicher.js`) dazu.
 

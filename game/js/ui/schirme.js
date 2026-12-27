@@ -12,7 +12,7 @@ import { Modiwahl, Team, modusName } from './spielwahl.js';
 import { zeigeErfolge } from './erfolge.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
-const QUELLE = { q: (h) => h.q.name, r: (h) => h.r.name, held: (h) => h.angriff.name, gift: () => 'Gift', brand: () => 'Brand', sonst: () => 'Sonstiges', relikt: () => 'Relikte', hagel: () => 'Sternhagel', stern: () => 'Sternschnuppen' };
+const QUELLE = { q: (h) => h.q.name, r: (h) => h.r.name, held: (h) => h.angriff.name, gift: () => 'Gift', brand: () => 'Brand', sonst: () => 'Sonstiges', relikt: () => 'Relikte', hagel: () => 'Sternhagel', stern: () => 'Sternschnuppen', begleiter: () => 'Begleiter' };
 const quellenName = (id, h) => QUELLE[id]?.(h) ?? FAEHIGKEITEN[id]?.name ?? id;
 
 export class Schirme {
@@ -109,6 +109,6 @@ export class Schirme {
     $('#ende h2').textContent = titel; $('#ende header p').textContent = text;
     this.frei = m.art === 'level' && sieg && m.nr + 1 < LEVEL.length ? m.nr + 1 : null; const gast = !!online && !online.gastgeber; $('#nochmal').hidden = gast; $('#zumraum').hidden = !online?.gastgeber; $('#heim').textContent = online ? 'Gruppe verlassen' : 'Zum Titel'; $('#naechstes').hidden = gast || this.frei === null; $('#nochmal').classList.toggle('haupt', this.frei === null);
     const wert = G.stein ? [['Kristall', `${Math.ceil((G.stein.hp / G.stein.maxHp) * 100)} %`]] : endlos ? [['Welle', G.welle]] : [];
-    $('.bilanz').replaceChildren(this.zahlen([...wert, ['Zeit', fmtTime(G.zeit)], ['Stufe', G.p.stufe], ['Besiegt', G.kills.toLocaleString('de-DE')], ['Längster Rausch', G.rausch.best], ...(G.spieler.length > 1 ? this.anteile(G) : [['Schaden', Math.round(G.schaden).toLocaleString('de-DE')]]), [G.spieler.length > 1 && !G.frei ? 'Sonnenstaub je Held' : `Sonnenstaub für ${G.ich.held.name.split(' ')[0]}`, `+${G.staub}`]]), this.quellen(G)); this.oeffne('ende');
+    $('.bilanz').replaceChildren(this.zahlen([...wert, ['Zeit', fmtTime(G.zeit)], ['Stufe', G.p.stufe], ['Besiegt', G.kills.toLocaleString('de-DE')], ['Längster Rausch', G.rausch.best], ...(G.spieler.length > 1 ? this.anteile(G) : [['Schaden', Math.round(G.schaden).toLocaleString('de-DE')]]), [G.spieler.length > 1 && !G.frei ? 'Sonnenstaub je Held' : `Sonnenstaub für ${G.ich.held.name.split(' ')[0]}`, `+${e.staub}`], ...(m.pakte?.length ? [['Davon durch Nachtpakte', `+${e.staub - G.staub}`]] : [])]), this.quellen(G)); this.oeffne('ende');
   }
 }

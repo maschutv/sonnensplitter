@@ -4,6 +4,7 @@
 import { HELDEN } from './helden.js';
 import { LEVEL } from './modi.js';
 import { KRAEFTE } from './kraefte.js';
+import { BEGLEITER } from './begleiter.js';
 
 /** Anzahl gesetzter Bits: gemerkt wird, welche Helden gesiegt haben und welche Kräfte schon da waren. */
 const anzahl = (bits) => { let n = 0; for (; bits; bits >>= 1) n += bits & 1; return n; };
@@ -25,4 +26,8 @@ export const ERFOLGE = [
   { id: 'endlos', name: 'Lange Nacht', text: 'Erreiche in der Endlosen Nacht Welle 15', ziel: 15, lohn: 80, wert: (s) => Math.max(...s.beste.endlos), symbol: ['faehigkeit', 'sichel'] },
   { id: 'wacht', name: 'Makelloser Kristall', text: 'Gewinne die Sonnenwacht mit 80 % Kristall', ziel: 80, lohn: 100, wert: (s) => Math.max(...s.beste.wacht), symbol: ['passiv', 'schild'] },
   { id: 'jagd', name: 'Jagdmeister', text: 'Gewinne die Fürstenjagd', ziel: 1, lohn: 100, wert: (s) => (s.beste.jagd > 0 ? 1 : 0), symbol: ['faehigkeit', 'hammer'] },
+  { id: 'zucht', name: 'Großgezogen', text: 'Bringe einen Begleiter bis zur dritten Gestalt', ziel: 1, lohn: 60, wert: (s) => anzahl(s.taten.tiere), symbol: ['begleiter', 'glutfuchs.3'] },
+  { id: 'alleTiere', name: 'Bunte Schar', text: 'Ziehe alle drei Begleiter groß', ziel: BEGLEITER.length - 1, lohn: 100, wert: (s) => anzahl(s.taten.tiere), symbol: ['ei', ''] },
+  { id: 'buende', name: 'Vereinte Kräfte', text: 'Schließe 10 Bündnisse', ziel: 10, lohn: 60, wert: (s) => s.taten.buende, symbol: ['faehigkeit', 'blitz'] },
+  { id: 'pakte', name: 'Freund der Finsternis', text: 'Gewinne mit vier Nachtpakten zugleich', ziel: 4, lohn: 150, wert: (s) => s.taten.pakte, symbol: ['faehigkeit', 'echo'] },
 ];

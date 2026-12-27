@@ -156,7 +156,7 @@ export class Gastgeber {
         const rest = Math.max(this.fristen.get(s.nr) ?? WAHL_S + hand.startkarten * JE_STARTKARTE_S, KARTE_S); this.fristen.set(s.nr, rest);
         if (s.nr === 0) this.tu.wahl(s, { ...hand, rest }); else this.sitze[s.nr].leitung.sende({ t: 'hand', hand: hand.id, art: hand.art, angebote: hand.angebote, startkarten: hand.startkarten, stufe: Math.max(0, hand.stufe), neuMischen: hand.neuMischen, rest });
       },
-      genommen: (s) => { this.anAlle({ t: 'ausbau', nr: s.nr, faehigkeiten: s.faehigkeiten, wege: s.wege, passive: s.passive, evo: s.evo, relikte: s.relikte }); if (s.nr === 0) this.tu.ausbau(); },
+      genommen: (s) => { this.anAlle({ t: 'ausbau', nr: s.nr, faehigkeiten: s.faehigkeiten, wege: s.wege, passive: s.passive, evo: s.evo, bund: s.bund, relikte: s.relikte }); if (s.nr === 0) this.tu.ausbau(); },
       fertig: (s) => { this.fristen.delete(s.nr); kehreZurueck(this.G, s); if (s.nr === 0) this.tu.wahlFertig(); else this.sitze[s.nr].leitung.sende({ t: 'fertig' }); },
       alle() {},
     }, []);

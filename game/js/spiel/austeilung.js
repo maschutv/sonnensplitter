@@ -5,7 +5,7 @@ import { angeboteFuer, nimmAngebot, naechsteKarte } from './aufstieg.js';
 import { als } from './spieler.js';
 import { emit } from './kampf.js';
 
-export const offeneKarten = (s) => (s.weg ? 0 : s.startkarten + s.reliktOffen + s.stufenOffen + s.segenOffen);
+export const offeneKarten = (s) => (s.weg ? 0 : s.startkarten + s.eiOffen + s.reliktOffen + s.stufenOffen + s.segenOffen);
 let laufend = 0;
 
 /** Die Figur bleibt geschützt stehen, solange ihr Spieler wählt. */
