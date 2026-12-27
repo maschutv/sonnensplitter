@@ -6,10 +6,10 @@
 
 const WASD = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
 const PFEILE = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
-const TASTEN = { Space: 'rolle', ShiftLeft: 'rolle', ShiftRight: 'rolle', KeyQ: 'q', KeyE: 'q', KeyR: 'r', Escape: 'pause', KeyP: 'pause', Digit1: 'wahl1', Digit2: 'wahl2', Digit3: 'wahl3', Numpad1: 'wahl1', Numpad2: 'wahl2', Numpad3: 'wahl3', Enter: 'ok', NumpadEnter: 'ok', KeyF: 'merke', KeyX: 'verbanne' };
+const TASTEN = { Space: 'rolle', ShiftLeft: 'rolle', ShiftRight: 'rolle', KeyQ: 'q', KeyE: 'q', KeyR: 'r', Escape: 'pause', KeyP: 'pause', Digit1: 'wahl1', Digit2: 'wahl2', Digit3: 'wahl3', Numpad1: 'wahl1', Numpad2: 'wahl2', Numpad3: 'wahl3', Enter: 'ok', NumpadEnter: 'ok', KeyF: 'merke', KeyX: 'verbanne', KeyM: 'karte', Tab: 'karte' };
 // Nur wenn zwei an einer Tastatur sitzen: rechte Seite für die Pfeiltasten
 const TASTEN_PFEILE = { ShiftRight: 'rolle', Numpad0: 'rolle', Period: 'q', Numpad1: 'q', Slash: 'r', Numpad2: 'r', Enter: 'ok', NumpadEnter: 'ok' };
-const PAD = { 0: 'rolle', 1: 'rolle', 2: 'q', 3: 'r', 4: 'merke', 5: 'rolle', 7: 'q', 9: 'pause' };
+const PAD = { 0: 'rolle', 1: 'rolle', 2: 'q', 3: 'r', 4: 'merke', 5: 'rolle', 7: 'q', 8: 'karte', 9: 'pause' };
 const STEUERKREUZ = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] };
 const TOT = 0.22; // Totzone der Sticks
 
@@ -20,7 +20,7 @@ const pads = () => [...(navigator.getGamepads?.() ?? [])].filter(Boolean);
 export const geraete = () => ['maus', ...pads().map((p) => `pad${p.index}`), 'pfeile'];
 
 export class Eingabe {
-  /** aktion(name, geraet, knopf), richtung(dx, dy, geraet) für Menüs */
+  /** aktion(name, geraet, knopf) liefert true, wenn der Browser die Taste nicht mehr auswerten soll; richtung(dx, dy, geraet) für Menüs */
   constructor(aktion, richtung) {
     this.unten = new Set(); this.maus = { x: innerWidth / 2, y: innerHeight / 2, links: false }; this.padAlt = {}; this.zuletztPad = null; this.aktion = aktion; this.richtung = richtung;
     this.getrennt = false; // true: Pfeiltasten gehören einem eigenen Spieler
@@ -41,7 +41,7 @@ export class Eingabe {
     if (e.repeat) return;
     const rechts = this.getrennt && TASTEN_PFEILE[e.code], a = rechts || TASTEN[e.code]; if (!a) return;
     if (e.code === 'Space' && !e.target.closest?.('button')) e.preventDefault();
-    this.aktion(a, rechts ? 'pfeile' : 'maus');
+    if (this.aktion(a, rechts ? 'pfeile' : 'maus') === true) e.preventDefault(); // Tab wechselt in Menüs weiter den Knopf
   }
 
   /** Einmal je Bild: Knöpfe der Gamepads abfragen (der Browser meldet sie nicht von selbst). */

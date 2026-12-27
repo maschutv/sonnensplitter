@@ -9,7 +9,7 @@ import { WELTEN, STAGE_TIME } from '../daten/welten.js';
 import { REGELN } from '../daten/modi.js';
 import { PAKTE, paktwirkung } from '../daten/pakte.js';
 import { BAUM } from '../daten/baum.js';
-import { baueGelaende } from './gelaende.js';
+import { baueGelaende, flussMitte, RADIUS } from './gelaende.js';
 import { werteFuer, xpFuer } from './aufstieg.js';
 import { bewegeHeld, bewegeGeist, wirkeGeist } from './held.js';
 import { wirkeFaehigkeiten, bewegeMinen } from './faehigkeiten.js';
@@ -21,7 +21,7 @@ import { sternschnuppen, gibKraft, wirkeKraft, ERSTER_STERN } from './sterne.js'
 import { rufeBoss, bewegeBoss } from './bosse.js';
 import { ablauf, neueHaerte, himmel } from './modi.js';
 import { bewegeBegleiter, stelleBegleiter } from './begleiter.js';
-import { als, lebende, naechsteFigur, neuerSpieler, verbindeSpieler, halteZusammen, berechneMitte, MAX_SPIELER } from './spieler.js';
+import { als, anker, lebende, naechsteFigur, neuerSpieler, verbindeSpieler, halteZusammen, berechneMitte, MAX_SPIELER } from './spieler.js';
 import { bewegeSchuesse, bewegeFeindschuesse, bewegeZonen, bewegeWarnungen, heile, flaeche, emit, wucht, legeTruhe, freierPlatz, stelle, streueErz, verliere } from './kampf.js';
 import { oeffneRiss, schrittZugabe } from './zugabe.js';
 
@@ -51,7 +51,7 @@ function betreteAbschnitt(G, i) {
   const A = ablauf(G);
   G.abschnitt = i; G.weltIdx = A.welt(G, i); G.welt = WELTEN[G.weltIdx];
   G.T = baueGelaende(G.welt, G.seed + i * 7919);
-  Object.assign(G, { gegner: [], schuesse: [], feindschuesse: [], zonen: [], warnungen: [], beute: [], minen: [], zeitplan: [], boss: null, bossTot: false, portal: null, riss: null, zugabe: null, siegZeit: null, jagd: null, adern: [], aderTakt: ADER_S, siegIn: 0, stageZeit: 0, spawnTakt: 0, ereignisTakt: 6, naechsterElite: 55, altar: null, altarNr: 0, auftrag: null, ereignisNr: 0, altarTakt: 24, sternTakt: ERSTER_STERN, hagelTakt: 6, zeitlupe: 0 });
+  Object.assign(G, { gegner: [], schuesse: [], feindschuesse: [], zonen: [], warnungen: [], beute: [], minen: [], zeitplan: [], boss: null, bossTot: false, portal: null, riss: null, zugabe: null, siegZeit: null, jagd: null, adern: [], aderTakt: ADER_S, siegIn: 0, stageZeit: 0, spawnTakt: 0, ereignisTakt: 6, naechsterElite: 55, altar: null, altarWar: [], schaetze: [], auftrag: null, ereignisNr: 0, altarTakt: 24, sternTakt: ERSTER_STERN, hagelTakt: 6, zeitlupe: 0 });
   neueHaerte(G);
   G.spieler.forEach((s, k) => {
     raeumeAuf(s);
@@ -60,16 +60,30 @@ function betreteAbschnitt(G, i) {
   });
   berechneMitte(G); A.betrete?.(G);
   if (A.adern) for (const weit of ADERN) neueAder(G, weit);
+  if (A.schaetze) G.schaetze = G.T.schaetze.map(({ x, y }) => { legeTruhe(G, x, y); return { x, y }; });
   G.gitter.rebuild([]);
   emit(G, 'welt', { kopf: A.kopf(G), name: G.welt.name, text: ortstext(G) });
 }
 
 // ------------------------------------------------------------------ Erzadern
-const ADERN = [18, 32], ADER_S = 95; // so weit entfernt stehen die ersten; danach wächst ab und zu eine nach
+const ADERN = [18, 32, 58, 85], ADER_S = 95; // so weit entfernt stehen die ersten; danach wächst ab und zu eine nach, wenn in der Gegend keine mehr steht
 function neueAder(G, weit) { const p = stelle(G, G.mitte, weit, 1.2); neuerGegner(G, 'erzader', p.x, p.y); }
 function erzadern(G, dt) {
   G.adern = G.gegner.filter((e) => e.typ === 'erzader');
-  if (!ablauf(G).adern || G.boss || G.bossTot || (G.aderTakt -= dt) > 0) return; G.aderTakt = ADER_S; if (G.adern.length < 3) neueAder(G, G.stein ? 11 : rnd(18, 26));
+  if (!ablauf(G).adern || G.boss || G.bossTot || (G.aderTakt -= dt) > 0) return; G.aderTakt = ADER_S; if (G.adern.length < 8 && G.adern.filter((e) => Math.hypot(e.x - G.mitte.x, e.y - G.mitte.y) < 45).length < 2) neueAder(G, G.stein ? 11 : rnd(18, 26));
+}
+
+// ------------------------------------------------------------------ Schätze
+const LAUERN = 9;
+/** Wer sich einer Truhe an einem Schatzort nähert, wird einmal umzingelt. */
+function schaetze(G) {
+  const da = G.schaetze.find((s) => lebende(G).some(({ p }) => Math.hypot(p.x - s.x, p.y - s.y) < LAUERN)); if (!da || G.boss) return;
+  G.schaetze = G.schaetze.filter((s) => s !== da); umzingle(G, da.x, da.y, 18, 13); emit(G, 'ansage', { text: 'Der Schatz wird bewacht', art: 'gefahr' });
+}
+/** Ein Ring aus Gegnern um einen Punkt, jeder vierte von einer schwereren Art. */
+function umzingle(G, x, y, n, weit) {
+  const schwer = Object.keys(ablauf(G).mischung(G)[0] || {})[1];
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU; neuerGegner(G, i % 4 || !schwer ? schwarmArt(G) : schwer, x + Math.cos(a) * weit, y + Math.sin(a) * weit); }
 }
 
 function ortstext({ modus, welt }) {
@@ -119,7 +133,7 @@ function schritt(G, dt, eingaben) {
   }
   halteZusammen(G);
   if (G.spieler.length > 1) rette(G, dt);
-  if (!G.zugabe) A.schritt?.(G, dt); schrittZugabe(G, dt); himmel(G, dt); erzadern(G, dt);
+  if (!G.zugabe) A.schritt?.(G, dt); schrittZugabe(G, dt); himmel(G, dt); erzadern(G, dt); schaetze(G);
   wellen(G, dt);
   if (istBossZeit(G)) rufeBoss(G);
   bewegeGegner(G, dt);
@@ -183,7 +197,7 @@ function bossBesiegt(G) {
   const tor = !G.zugabe && A.bossTot(G, b); if (G.zugabe) G.bossTot = false;
   emit(G, 'bossTot', { x: b.x, y: b.y, farbe: b.farbe, name: b.name, tor });
   if (!tor) return;
-  const l = Math.max(1, Math.hypot(b.x, b.y - 3) / 54), platz = freierPlatz(G, b.x / l, (b.y - 3) / l, 1.6);
+  const l = Math.max(1, Math.hypot(b.x, b.y - 3) / (RADIUS - 8)), platz = freierPlatz(G, b.x / l, (b.y - 3) / l, 1.6);
   G.portal = { x: platz.x, y: platz.y, t: 0 };
   if (G.abschnitt >= A.abschnitte - 1) { G.siegZeit = G.zeit; if (A.zugabe) oeffneRiss(G); }
 }
@@ -196,14 +210,14 @@ function ereignisse(G, dt) {
     if (G.boss || G.bossTot) return;
     G.altarTakt -= dt;
     if (G.altarTakt > 0) return;
-    if (G.ereignisNr++ % 2 === 0 || G.altarNr >= G.T.altaere.length) return starteAuftrag(G);
-    G.altar = { ...G.T.altaere[G.altarNr++], laden: 0, rest: 55 };
+    const a = G.ereignisNr++ % 2 && naechsterAltar(G); if (!a) return starteAuftrag(G);
+    G.altarWar.push(a); G.altar = { ...a, laden: 0, rest: 55 };
     emit(G, 'ansage', { text: 'Ein Sonnenaltar erwacht', art: 'altar' }); emit(G, 'altar', { x: G.altar.x, y: G.altar.y });
     return;
   }
   const A = G.altar, drin = lebende(G).some(({ p }) => Math.hypot(p.x - A.x, p.y - A.y) < A.r);
   if (drin) {
-    if (A.laden === 0) for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; neuerGegner(G, i % 4 ? schwarmArt(G) : Object.keys(ablauf(G).mischung(G)[0])[1] || schwarmArt(G), A.x + Math.cos(a) * 14, A.y + Math.sin(a) * 14); }
+    if (A.laden === 0) umzingle(G, A.x, A.y, 14, 14);
     A.laden += dt;
   } else { A.laden = Math.max(A.laden > 0 ? 0.01 : 0, A.laden - dt * 0.5); A.rest -= dt; }
   if (A.laden >= ALTAR_LADEN) {
@@ -213,6 +227,11 @@ function ereignisse(G, dt) {
     emit(G, 'beben', { x: A.x, y: A.y, r: 11, farbe: '#ffd45a', gross: true }); wucht(G, 0.05, 0.5);
     G.altar = null; G.altarTakt = PAUSE;
   } else if (A.rest <= 0) { emit(G, 'ansage', { text: 'Der Altar ist erloschen', art: 'altar' }); G.altar = null; G.altarTakt = PAUSE; }
+}
+/** Der nächste Altar, der in diesem Abschnitt noch nicht erwacht ist, wenn man rechtzeitig hinkommt. Der Weg über den Fluss zählt als Umweg. */
+function naechsterAltar(G) {
+  const m = anker(G), ufer = (o) => o.y < flussMitte(G.T, o.x), weit = (a) => Math.hypot(a.x - m.x, a.y - m.y) + (ufer(a) === ufer(m) ? 0 : 25);
+  const [a] = G.T.altaere.filter((q) => !G.altarWar.includes(q)).sort((p, q) => weit(p) - weit(q)); return a && weit(a) < 110 ? a : null;
 }
 export const altarAnteil = (A) => A.laden / ALTAR_LADEN;
 const segen = (G) => { for (const s of G.spieler) s.segenOffen++; };
@@ -231,6 +250,7 @@ const NAHES = new Set(['truhe', 'stern']); // kommt nicht geflogen, man muss hin
 function sammeln(G, dt) {
   if (G.sog > 0) G.sog -= dt;
   for (const b of G.beute) {
+    if (b.weg) continue;
     const p = naechsteFigur(G, b.x, b.y), R = 2.7 * p.von.stats.magnet, d = Math.hypot(p.x - b.x, p.y - b.y);
     if (!b.zieht && b.t > 0.3 && (NAHES.has(b.art) ? d < 2.4 : d < R || G.sog > 0)) b.zieht = 0.01;
     if (bewegeBeute(b, p, dt)) { b.weg = true; als(G, p.von, () => nimm(G, b)); }

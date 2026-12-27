@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame, update, naechsteWelt, gibAlles, STAGE_TIME } from '../game/js/spiel/spiel.js';
 import { berechneWerte } from '../game/js/spiel/aufstieg.js';
 import { rolle, wirkeQ, wirkeR } from '../game/js/spiel/held.js';
-import { verletze, warnung } from '../game/js/spiel/kampf.js';
+import { verletze, warnung, treffer } from '../game/js/spiel/kampf.js';
 import { baueGelaende, schiebeHeraus, untergrund, flussMitte, RADIUS } from '../game/js/spiel/gelaende.js';
 import { neuerGegner } from '../game/js/spiel/schwarm.js';
 import { HELDEN } from '../game/js/daten/helden.js';
@@ -27,7 +27,7 @@ test('Gelände: gleicher Startwert ergibt gleiche Karte, Start und Brücken sind
 test('Held verlässt die Karte nicht und läuft nicht durch Gebäude', () => {
   const G = createGame('tikk', {}, 5); G.gegner = []; G.spawnTakt = 1e9;
   G.stats.hp = G.p.hp = 1e9;
-  laufe(G, 15, { x: 1, y: 0 });
+  laufe(G, 30, { x: 1, y: 0 });
   assert.ok(Math.hypot(G.p.x, G.p.y) <= RADIUS + 0.01);
   const haus = G.T.teile.find((t) => t.id === 'huette'), k = { x: haus.x + 0.2, y: haus.y, r: 0.42 };
   schiebeHeraus(G.T, k); assert.ok(Math.hypot(k.x - haus.x, k.y - haus.y) > 1.8);
@@ -102,4 +102,20 @@ test('Brams Glutsturz folgt den Lauftasten, im Stand dem Zielpunkt', () => {
   assert.deepEqual(springe({ x: 0, y: -1 }), [0, -1]);
   assert.deepEqual(springe({ x: 0.7, y: 0.7 }), [1, 1]);
   assert.deepEqual(springe({ x: 0, y: 0 }), [1, 0]);
+});
+
+test('Schatzorte: Truhen liegen bereit und werden einmal bewacht; Zurückgelassenes wandert mit', () => {
+  const G = createGame('bram', {}, 7, { art: 'level', nr: 0 }); G.spawnTakt = 1e9; G.stats.hp = G.p.hp = 1e9;
+  const truhen = () => G.beute.filter((b) => b.art === 'truhe'), n = G.schaetze.length; assert.ok(n >= 3); assert.equal(truhen().length, n);
+  const [s] = G.schaetze; Object.assign(G.p, { x: s.x + 5, y: s.y }); update(G, 1 / 60, STILL);
+  assert.ok(G.gegner.filter((e) => e.typ !== 'erzader').length >= 18); assert.equal(G.schaetze.length, n - 1);
+  G.gegner = []; Object.assign(G.p, { x: s.x + 5, y: s.y }); update(G, 1 / 60, STILL); assert.equal(G.gegner.length, 0, 'nur einmal umzingelt');
+  // sehr viel liegt am anderen Ende der Karte: Neues entsteht hier, die Summe bleibt erhalten
+  G.beute = Array.from({ length: 430 }, () => ({ art: 'xp', wert: 1, x: -100, y: 0, vx: 0, vy: 0, t: 0 })); const summe = () => G.beute.filter((b) => !b.weg && b.art === 'xp').reduce((a, b) => a + b.wert, 0) + G.xp;
+  const vorher = summe(), e = neuerGegner(G, 'brocken', G.p.x + 12, G.p.y); e.xp = 5; treffer(G, e, 1e9); assert.equal(summe(), vorher + 5); assert.ok(G.beute.some((b) => b.art === 'xp' && Math.abs(b.x - e.x) < 1 && b.wert > 5));
+});
+
+test('Altäre: Der nächste, der noch nicht wach war, erwacht zuerst', () => {
+  const G = createGame('liss', {}, 3, { art: 'level', nr: 0 }), [a] = G.T.altaere; G.spawnTakt = 1e9; G.stats.hp = G.p.hp = 1e9; Object.assign(G.p, { x: a.x + 6, y: a.y }); G.ereignisNr = 1; G.altarTakt = 0.01;
+  update(G, 1 / 30, STILL); assert.equal(G.altar?.x, a.x); assert.deepEqual(G.altarWar, [a]);
 });

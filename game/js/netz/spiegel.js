@@ -15,6 +15,7 @@ import { emit } from '../spiel/kampf.js';
 import { schiebeHeraus, untergrund } from '../spiel/gelaende.js';
 import { naechsteFigur } from '../spiel/spieler.js';
 import { LISTENNAMEN, TAKT, liesPaket, schreibeEingabe } from './abbild.js';
+import { ORT_MAX } from './puffer.js';
 
 const VERZUG_MIN = 0.07, VERZUG_MAX = 0.3, VORAUS_MAX = 0.28, SPRUNG = 2.5, HALTE = 8;
 const EINGABE_TAKT = 1 / 40;
@@ -112,7 +113,7 @@ export class Spiegel {
   /** Tastendruck: Rolle und Sprung sofort zeigen, entscheiden wird der Gastgeber. */
   aktion(name, ein) {
     const { G, ich } = this; if (ich.p.hp <= 0 || G.ergebnis || !this.staende.length) return;
-    const p = ich.p, druck = { x: ein.x, y: ein.y, zielX: clamp(ein.zielX ?? p.zielX, -127, 127), zielY: clamp(ein.zielY ?? p.zielY, -127, 127) }; p.zielX = druck.zielX; p.zielY = druck.zielY;
+    const p = ich.p, druck = { x: ein.x, y: ein.y, zielX: clamp(ein.zielX ?? p.zielX, -ORT_MAX, ORT_MAX), zielY: clamp(ein.zielY ?? p.zielY, -ORT_MAX, ORT_MAX) }; p.zielX = druck.zielX; p.zielY = druck.zielY;
     if (name === 'rolle' ? !rolle(G, ein) : name === 'q' ? !ahneQ(G, ein) : p.ult < 100 || p.rAktiv > 0) return;
     if (name === 'rolle') { druck.x = Math.cos(p.rollA); druck.y = Math.sin(p.rollA); } // aus dem Stand zählt die Blickrichtung, und die kennt der Gastgeber nur verspätet
     this.druck = druck; this.zaehler[name]++; this.aktionNr = this.zaehler.nr + 1; this.sendeIn = 0; // sofort losschicken
@@ -122,7 +123,7 @@ export class Spiegel {
   eingabe(dt, ein) {
     if ((this.sendeIn -= dt) > 0 || !this.staende.length) return null;
     this.sendeIn = EINGABE_TAKT; const { p } = this.ich, nr = ++this.zaehler.nr; this.gesendet.push({ nr, zeit: this.jetzt }); if (this.gesendet.length > 120) this.gesendet.shift();
-    return schreibeEingabe({ ...this.zaehler, nr, druck: this.druck, x: ein.x, y: ein.y, zielt: ein.zielt, zielX: clamp(p.zielX, -127, 127), zielY: clamp(p.zielY, -127, 127) }, this.lauf);
+    return schreibeEingabe({ ...this.zaehler, nr, druck: this.druck, x: ein.x, y: ein.y, zielt: ein.zielt, zielX: clamp(p.zielX, -ORT_MAX, ORT_MAX), zielY: clamp(p.zielY, -ORT_MAX, ORT_MAX) }, this.lauf);
   }
 
   // ---------------------------------------------------------------- Je Bild

@@ -58,7 +58,7 @@ export class Darstellung {
 
   betrete(G) {
     this.welt?.weg(); this.leeren(); this.T = G.T; this.b.stimmung(G.welt); this.welt = baueWelt(this.szene, G.T, this.m);
-    berechneMitte(G); const m = blick(G); for (const h of uniformen.uHelden.value) h.set(1e4, 0, 1e4); this.b.folge(m.x, 0, m.y, 0, 0, ABSTAND, 1, true); this.umgebungTon = ton(G.welt.schweben);
+    berechneMitte(G); const m = blick(G); for (const h of uniformen.uHelden.value) h.set(1e4, 0, 1e4); this.b.folge(m.x, 0, m.y, 0, 0, ABSTAND, 1, true); this.umgebungTon = ton(G.welt.schweben); this.welt.zeige(...this.b.sichtfeld());
   }
 
   // ---------------------------------------------------------------- Effekte aus Bausteinen
@@ -345,7 +345,7 @@ export class Darstellung {
   kamera(G, dt) {
     berechneMitte(G); const m = blick(G), allein = G.frei || G.spieler.length === 1, p = G.p, ult = allein ? p.rAktiv > 0 : G.spieler.some((s) => s.p.rAktiv > 0), boss = G.boss && Math.hypot(G.boss.x - m.x, G.boss.y - m.y) < 40, h = this.hoehe(m.x, m.y);
     const breit = 0.329 * (this.b.w / this.b.h), weit = allein ? 0 : Math.max((m.wx + 3) / breit, (m.wy + 3.2) / 0.36);
-    this.b.folge(m.x, h, m.y, allein ? p.mx : 0, allein ? p.my : 0, Math.max(weit, ABSTAND + (boss ? 4 : ult ? 2 : 0)), dt);
+    this.b.folge(m.x, h, m.y, allein ? p.mx : 0, allein ? p.my : 0, Math.max(weit, ABSTAND + (boss ? 4 : ult ? 2 : 0)), dt); this.welt.zeige(...this.b.sichtfeld());
     const farbe = ton(G.held.farbe), L = this.b.heldLicht; L.position.set(m.x, h + 3.6 + m.weit * 0.3, m.y + 1.4);
     L.color.setRGB(1, 0.84 + farbe[1] * 0.08, 0.6 + farbe[2] * 0.2); L.intensity = (ult ? 24 : 15) * (1 + m.weit * 0.12) * (1 + Math.sin(this.zeit * 9) * 0.04);
     uniformen.uZeit.value = this.zeit; uniformen.uHeld.value.set(p.x, this.hoehe(p.x, p.y), p.y);

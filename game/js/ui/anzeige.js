@@ -20,6 +20,7 @@ import { beschrifte, STAMM } from './beschriftung.js';
 import { setzeSymbol, neu } from './symbole.js';
 
 const $ = (s) => document.querySelector(s);
+const KLEIN = 170, GROSS = 480, MITTE = { x: 0, y: 0 }; // Kantenlänge der Karte in Pixeln
 
 export class Anzeige {
   constructor() {
@@ -33,7 +34,7 @@ export class Anzeige {
   balken(k, anteil) { this.setze(k, Math.round(Math.max(0, Math.min(1, anteil)) * 500) / 500, (v) => { this.e[k].style.transform = `scaleX(${v})`; }); }
 
   starte(G) {
-    this.alt = {}; this.weg.leere(); this.e.hud.hidden = false; this.versteckt(false); this.e.kopf.src = `assets/bilder/kopf_${G.held.id}.png`; this.e.hud.style.setProperty('--held', G.held.farbe); this.e.ansage.replaceChildren(); this.e.hud.classList.toggle('koop', G.spieler.length > 1 && !G.frei); this.e.hud.classList.toggle('online', G.frei); this.e.stein.hidden = !G.stein; this.gruppe.starte(G);
+    this.alt = {}; this.karte(false); this.weg.leere(); this.e.hud.hidden = false; this.versteckt(false); this.e.kopf.src = `assets/bilder/kopf_${G.held.id}.png`; this.e.hud.style.setProperty('--held', G.held.farbe); this.e.ansage.replaceChildren(); this.e.hud.classList.toggle('koop', G.spieler.length > 1 && !G.frei); this.e.hud.classList.toggle('online', G.frei); this.e.stein.hidden = !G.stein; this.gruppe.starte(G);
     this.ausbau(G);
   }
   versteckt(v) { this.e.hud.classList.toggle('weg', v); } // unsichtbar statt entfernt: laufende Animationen beginnen nicht von vorn
@@ -113,17 +114,24 @@ export class Anzeige {
     this.setze('aNot', A.rest < 8 && !A.keim, (v) => this.e.auftrag.classList.toggle('knapp', v)); this.setze('aKeim', !!A.keim, (v) => this.e.auftrag.classList.toggle('keim', v)); this.balken('aVoll', A.keim ? A.hp / A.maxHp : A.stand);
   }
 
+  /** Umschalten zwischen kleiner und ganzer Karte. */
+  karte(ganz = !this.ganz) { this.ganz = ganz; this.e.plan.width = this.e.plan.height = ganz ? GROSS : KLEIN; this.kTakt = 0; this.e.hud.classList.toggle('ganze-karte', ganz); }
+
   /** Karte; Ziele pulsieren und bleiben am Rand sichtbar, auch wenn sie weiter weg liegen. */
   plan(G, wohin) {
-    const k = this.k, N = 170, s = N / 2 / 44, p = blick(G), X = (x) => N / 2 + (x - p.x) * s, Y = (y) => N / 2 + (y - p.y) * s;
-    k.clearRect(0, 0, N, N); k.save(); k.beginPath(); k.arc(N / 2, N / 2, N / 2 - 1, 0, TAU); k.clip(); k.fillStyle = 'rgba(10,6,24,.72)'; k.fillRect(0, 0, N, N);
+    // Klein: die nächste Umgebung um die Figur. Groß: die ganze Welt, die Figur wandert darin.
+    const ganz = this.ganz, k = this.k, N = ganz ? GROSS : KLEIN, s = N / 2 / (ganz ? RADIUS + 3 : 44), p = ganz ? MITTE : blick(G), X = (x) => N / 2 + (x - p.x) * s, Y = (y) => N / 2 + (y - p.y) * s;
+    k.clearRect(0, 0, N, N); k.save(); k.beginPath(); k.arc(N / 2, N / 2, N / 2 - 1, 0, TAU); k.clip(); k.fillStyle = ganz ? 'rgba(10,6,24,.9)' : 'rgba(10,6,24,.72)'; k.fillRect(0, 0, N, N);
     k.fillStyle = 'rgba(120,130,200,.16)'; k.beginPath(); k.arc(X(0), Y(0), RADIUS * s, 0, TAU); k.fill();
     k.strokeStyle = G.welt.fluss.farbe[1]; k.globalAlpha = 0.55; k.lineWidth = 7 * s; k.beginPath(); for (let x = -RADIUS; x <= RADIUS; x += 4) k.lineTo(X(x), Y(flussMitte(G.T, x))); k.stroke(); k.globalAlpha = 1;
+    k.strokeStyle = 'rgba(216,176,122,.4)'; k.lineWidth = 3 * s; k.lineCap = k.lineJoin = 'round'; for (const w of G.T.wege) { k.beginPath(); for (const [x, y] of w) k.lineTo(X(x), Y(y)); k.stroke(); }
     k.fillStyle = '#d8b07a'; for (const b of G.T.bruecken) k.fillRect(X(b.x) - 2.5 * s, Y(b.y) - 6 * s, 5 * s, 12 * s);
-    k.fillStyle = 'rgba(200,190,235,.5)'; for (const t of G.T.teile) if (t.platz > 2) k.fillRect(X(t.x) - 2.5, Y(t.y) - 2.5, 5, 5);
+    k.fillStyle = 'rgba(200,190,235,.5)'; for (const t of G.T.plan) k.fillRect(X(t.x) - 2.5, Y(t.y) - 2.5, 5, 5);
+    k.strokeStyle = 'rgba(255,210,58,.75)'; k.lineWidth = 2; for (const a of G.T.altaere) { k.beginPath(); k.arc(X(a.x), Y(a.y), 5, 0, TAU); k.stroke(); } // Altäre, auch schlafende
     for (const e of G.gegner) { const g = e.boss ? 9 : e.elite ? 7 : 2.4; if (e.typ === 'erzader') { k.fillStyle = '#7fe4ff'; k.beginPath(); k.moveTo(X(e.x), Y(e.y) - 6); k.lineTo(X(e.x) + 4, Y(e.y)); k.lineTo(X(e.x), Y(e.y) + 6); k.lineTo(X(e.x) - 4, Y(e.y)); k.fill(); continue; } k.fillStyle = ALPHAS[e.alpha]?.farbe ?? '#ff6a78'; k.fillRect(X(e.x) - g / 2, Y(e.y) - g / 2, g, g); }
     k.fillStyle = '#ff6a78'; for (const [x, y] of G.punkte || []) k.fillRect(X(x) - 1.2, Y(y) - 1.2, 2.4, 2.4); // online: ferne Gegner kennt der Gast nur als Punkte
-    k.fillStyle = '#ffc23a'; for (const b of G.beute) if (b.art === 'truhe') k.fillRect(X(b.x) - 3, Y(b.y) - 3, 6, 6);
+    k.fillStyle = '#ffc23a'; k.strokeStyle = '#3a1a00'; k.lineWidth = 1.5;
+    for (const b of G.beute) if (b.art === 'truhe') { const dx = X(b.x) - N / 2, dy = Y(b.y) - N / 2, rand = Math.min(1, (N / 2 - 7) / (Math.hypot(dx, dy) || 1)), x = N / 2 + dx * rand, y = N / 2 + dy * rand; k.fillRect(x - 3.5, y - 3.5, 7, 7); k.strokeRect(x - 3.5, y - 3.5, 7, 7); } // ferne Truhen am Rand
     for (const z of wohin) {
       const dx = (z.x - p.x) * s, dy = (z.y - p.y) * s, rand = Math.min(1, (N / 2 - 11) / (Math.hypot(dx, dy) || 1)), x = N / 2 + dx * rand, y = N / 2 + dy * rand, puls = (performance.now() / (z.eilig ? 500 : 1100)) % 1;
       k.strokeStyle = z.farbe; k.lineWidth = 2.5; k.globalAlpha = 1 - puls; k.beginPath(); k.arc(x, y, 6 + puls * 13, 0, TAU); k.stroke(); k.globalAlpha = 1;

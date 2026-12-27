@@ -174,10 +174,11 @@ function liesWelt(l) {
   return o;
 }
 
+const GROB = 0.8; // ein Byte je Richtung reicht damit bis ±158 m
 /** Ferne Gegner als grobe Punkte für die Karte. */
 export function schreibePunkte(G, lauf, p) {
   const s = new Schreiber(700); kopf(s, ART.punkte, lauf);
-  for (const e of G.gegner) if (Math.abs(e.x - p.x) >= SICHT || Math.abs(e.y - p.y) >= SICHT) s.i8(e.x * 2).i8(e.y * 2);
+  for (const e of G.gegner) if (Math.abs(e.x - p.x) >= SICHT || Math.abs(e.y - p.y) >= SICHT) s.i8(e.x * GROB).i8(e.y * GROB);
   return s.fertig();
 }
 
@@ -293,6 +294,6 @@ export function liesPaket(bytes) {
     o.von = l.u32(); o.bis = l.u32(); o.liste = [];
     while (l.rest) { const nid = o.von + l.u16(), e = LISTEN[art].lies(l); e.nid = nid; o.liste.push(e); }
   } else if (art === 'welt') { o.welt = liesWelt(l); l.ende(); } else if (art === 'ereignisse') o.liste = liesEreignisse(l, o.zeit); else if (art === 'beute') o.liste = liesBeute(l);
-  else if (art === 'punkte') { o.liste = []; while (l.rest) o.liste.push([l.i8() / 2, l.i8() / 2]); } else throw new RangeError('unbekannte Nachricht');
+  else if (art === 'punkte') { o.liste = []; while (l.rest) o.liste.push([l.i8() / GROB, l.i8() / GROB]); } else throw new RangeError('unbekannte Nachricht');
   return o;
 }

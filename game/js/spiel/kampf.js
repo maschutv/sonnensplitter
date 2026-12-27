@@ -109,9 +109,13 @@ function leuchte(G, e) { const A = G.auftrag; if (A?.ei && Math.hypot(e.x - A.x,
 
 /** Truhen und Portal nie in einem Gebäude oder im Fluss ablegen: Der eine wäre versperrt, der andere kann Lava führen. */
 export function freierPlatz(G, x, y, r) {
-  const k = { x, y, r }, ufer = FLUSS_BREITE / 2 + r, seite = y < flussMitte(G.T, x) ? -1 : 1;
+  const k = { x, y, r }, ufer = FLUSS_BREITE / 2 + r; let seite = y < flussMitte(G.T, x) ? -1 : 1;
   const ausDemFluss = () => { const m = flussMitte(G.T, k.x); if (Math.abs(k.y - m) >= ufer) return false; k.y = m + seite * (ufer + 0.05); return true; };
-  for (let i = 0; i < 24; i++) { const nass = ausDemFluss(); if (!schiebeHeraus(G.T, k) && !nass) break; }
+  // Manchmal schieben sich Felsen und Ufer gegenseitig den Platz zu: dann etwas weiter weg noch einmal versuchen
+  for (let j = 0; j < 12; j++) {
+    k.x = x + Math.cos(j * 2.4) * j; k.y = y + Math.sin(j * 2.4) * j; seite = k.y < flussMitte(G.T, k.x) ? -1 : 1;
+    for (let i = 0; i < 24; i++) { const nass = ausDemFluss(); if (!schiebeHeraus(G.T, k) && !nass) return k; }
+  }
   return k;
 }
 /** Freie Stelle `weit` Meter vom Punkt m entfernt, auf derselben Seite des Flusses. */
@@ -132,13 +136,20 @@ export function legeTruhe(G, x, y) {
 /** Sternerz für die Schmiede. Eine Ader gibt mehr her als ein Alphawesen. */
 export function streueErz(G, x, y, n) { for (let i = 0; i < n; i++) { const a = rnd(0, TAU), v = n > 1 ? rnd(3, 6) : 1.5; G.beute.push({ art: 'erz', wert: 1, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0 }); } }
 
+/** Nimmt von einigen zufälligen Erfahrungssteinen den fernsten weg und liefert seinen Wert: Zurückgelassenes wandert so mit. */
+function hebeAuf(G, e) {
+  let fern = null, weit = -1;
+  for (let i = 0; i < 8; i++) { const b = G.beute[(Math.random() * G.beute.length) | 0], d = Math.hypot(b.x - e.x, b.y - e.y); if (b.art === 'xp' && !b.weg && !b.zieht && b.wert < 200 && d > weit) { weit = d; fern = b; } }
+  if (!fern) return 0; fern.weg = true; return fern.wert;
+}
+
 function beute(G, e) {
   let xp = e.xp * (e.elite ? 6 : 1);
   while (xp > 0) {
-    const w = xp >= 25 ? 25 : xp >= 5 ? 5 : 1;
+    let w = xp >= 25 ? 25 : xp >= 5 ? 5 : 1;
     xp -= w;
-    // Bei sehr vielen Steinen auf dem Boden: vorhandene aufwerten statt neue ablegen
-    if (G.beute.length > 420) { const b = G.beute[(Math.random() * G.beute.length) | 0]; if (b.art === 'xp') { b.wert += w; continue; } }
+    // Bei sehr vielen Steinen auf dem Boden: einen fernen aufheben und hier dazulegen
+    if (G.beute.length > 420) w += hebeAuf(G, e);
     G.beute.push({ art: 'xp', wert: w, x: e.x, y: e.y, vx: rnd(-2.5, 2.5), vy: rnd(-2.5, 2.5), t: 0 });
   }
   if (hatKraft(G.ich, 'gold') && Math.random() < 0.35) G.beute.push({ art: 'muenze', wert: 1, x: e.x, y: e.y, vx: rnd(-3, 3), vy: rnd(-3, 3), t: 0, zieht: 0.01 });

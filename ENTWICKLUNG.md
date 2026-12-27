@@ -18,6 +18,13 @@ Der Boden ist gemalt, ohne Bilddateien: `grafik/boden.js` mischt wenige Farben m
 
 Kameraabstand (`ABSTAND` in `grafik/buehne.js`) und Auftauchen der Gegner (`RAND` in `spiel/schwarm.js`) gehören zusammen: Gegner sollen knapp außerhalb des Bildes erscheinen. Leuchtende Teilchen decken den hellen Boden halb ab (`grafik/partikel.js`), rein addiertes Licht wäre darauf kaum zu sehen.
 
+## Karten
+`spiel/gelaende.js` baut jede Karte aus einem Startwert: Fluss, Brücken, Orte (Altar oder Schatz), Wegenetz, Felsketten, Haine, Gras. Gastgeber und Gäste rechnen sie selbst aus, über das Netz geht nur der Startwert. Darum bei jeder Änderung `FASSUNG` erhöhen.
+- Größe: `RADIUS`. Über das Netz sind Orte bis `ORT_MAX` (`netz/puffer.js`) möglich, der Radius muss mit Abstand darunter bleiben
+- Den Fluss beschreibt `FLUSS`; `grafik/boden.js` erzeugt daraus auch den Shader
+- Gezeichnet wird nur der Ausschnitt um die Kamera (`Buehne.sichtfeld`, `Flur` in `grafik/boden.js`). Die Bildzeit hängt deshalb kaum von der Kartengröße ab
+- `test/erreichbar.test.mjs` läuft jede Karte ab: Altäre, Schätze, Wege, Tore und Truhen müssen erreichbar sein
+
 ## Gegner je Level
 Jedes der neun Level hat eigene Arten: `SCHAREN` in `daten/gegner.js` nennt sie, ab Level 4 kommt als Gast eine Art aus einem früheren Level dazu. Werte und Name stehen in `GEGNER`, Bewegung und Angriffe in `spiel/verhalten.js`, die Modelle in `blender/gegner*.py`. Den Schwierigkeitsausgleich je Level macht `FEIN` in `daten/modi.js`.
 

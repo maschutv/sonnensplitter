@@ -2,7 +2,15 @@
 
 Das Programm ist nicht signiert. Windows warnt deshalb beim ersten Start: „Weitere Informationen“ → „Trotzdem ausführen“.
 
-![Titanenjagd](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/titan.jpg)
+![Die große Karte](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/weltkarte.jpg)
+
+## Neu in 1.8.0
+- **Viermal so große Karten:** Jede Welt ist doppelt so breit und doppelt so tief. Dichte Wälder wechseln mit offenem Land, der Fluss zieht weite Bögen, und bis zu sechs Brücken führen hinüber
+- **Orte zum Entdecken:** Zwölf Lichtungen je Karte, umringt von Gebäuden, Felsen oder hohen Bäumen und durch Wege verbunden
+- **Bewachte Schätze:** Fünf Truhen warten an abgelegenen Orten. Wer sich nähert, wird umzingelt
+- **Ganze Karte:** Mit M oder Tab siehst du die ganze Welt mit Wegen, Altären, Truhen und Erzadern. Am Rand der kleinen Karte zeigen goldene Vierecke, wo Truhen liegen
+- **Kurze Wege:** Es erwacht immer ein Altar in deiner Nähe, Gegner und Fürsten holen auf, und liegen gelassene Erfahrung geht nicht verloren
+- Online brauchen alle Mitspieler die neue Version
 
 ## Neu in 1.7.0
 - **Titanenjagd:** Eine neue Spielart mit drei neuen Riesengegnern: Karrak, Ysmir und Korvath. Wähle an den Titanensteinen deine Beute und den Lohn, wecke sie mit Prüfungen und erlege drei am Stück

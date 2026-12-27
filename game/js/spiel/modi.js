@@ -6,6 +6,7 @@
 //   bossZeit(G)     soll der Fürst jetzt kommen?           bossTot(G, b)  true = Sonnentor öffnen
 //   mischung(G)     [Mischung, Anzahl] der Gegner          schar(G)     aus welchem Level sie stammen
 //   zugabe       nach dem letzten Sieg darf man weiterkämpfen (zugabe.js)    adern    hier wächst Sternerz
+//   schaetze     bewachte Truhen an abgelegenen Orten der Karte
 //   uhr(G), kopf(G)  Texte für die Anzeige
 
 import { rnd, pick, fmtTime } from '../core/util.js';
@@ -27,7 +28,7 @@ const WELLE_DAUER = { endlos: 34, wacht: 30 };
 const stand = (G) => TAKTE.findLastIndex((t) => G.stageZeit >= t);
 
 const GRUND = {
-  abschnitte: 1, altaere: true, adern: true, zugabe: false,
+  abschnitte: 1, altaere: true, adern: true, schaetze: true, zugabe: false,
   welt: (G) => G.modus.welt || 0,
   bossZeit: (G) => G.stageZeit >= STAGE_TIME,
   bossTot: () => true,
@@ -55,14 +56,14 @@ const ABLAUF = {
       G.schwer.hp = 0.7 + w * 0.08 + w * w * 0.011; G.schwer.dmg = 0.95 + w * 0.045; G.schwer.tempo = 1 + Math.min(0.3, w * 0.01);
       if (n > 1) { G.staub += 2 + (n >> 1); G.sog = Math.max(G.sog || 0, 0.8); }
       if (n % 5 === 0) { const r = n / 5 - 1, i = (G.modus.welt + r) % 3; G.schwer.boss = [1, 0.5, 0.28][i] * 0.55 * 1.42 ** r; rufeBoss(G, WELTEN[i].boss); }
-      if (G.altarNr >= G.T.altaere.length) G.altarNr = 0; // Altäre erwachen immer wieder
+      if (G.altarWar.length >= G.T.altaere.length) G.altarWar = []; // Altäre erwachen immer wieder
     },
     bossZeit: () => false,
     bossTot(G) { G.bossTot = false; G.wellenRest = 5; return false; },
     mischung: (G) => [G.mix, G.mixZahl], uhr: (G) => (G.boss ? '' : `Welle ${Math.max(1, G.welle)}`), kopf: () => 'Endlose Nacht',
   },
   wacht: {
-    altaere: false, adern: false,
+    altaere: false, adern: false, schaetze: false,
     betrete(G) {
       G.welle = 0; G.wellenRest = 2; G.schwer.reife = Infinity; G.schwer.boss = [0.42, 0.2, 0.12][G.modus.welt];
       G.stein = { x: 0, y: 0, r: 1.35, hp: KRISTALL_HP, maxHp: KRISTALL_HP, blitz: 0, stein: true };
@@ -83,7 +84,7 @@ const ABLAUF = {
     mischung: (G) => [G.mix, G.mixZahl], uhr: (G) => (G.boss ? '' : `Welle ${Math.max(1, G.welle)} von ${WACHT_WELLEN}`), kopf: () => 'Sonnenwacht',
   },
   jagd: {
-    abschnitte: 3, altaere: false, adern: false, welt: (G, i) => i,
+    abschnitte: 3, altaere: false, adern: false, schaetze: false, welt: (G, i) => i,
     // erbe: Angriffe der schon Gefallenen, so ist jeder Fürst mehr als der aus den Leveln
     betrete(G) { const i = G.weltIdx; Object.assign(G.schwer, { boss: [1.6, 1.45, 1.25][i], hp: [1, 1.8, 3][i], dmg: [0.95, 1.05, 1.4][i], erbe: [[], ['wurzeln'], ['wurzeln', 'regen']][i] }); gibStartkarten(G, i ? 3 : 12); },
     bossZeit: (G) => G.stageZeit >= 4,

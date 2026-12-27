@@ -16,6 +16,10 @@ Windows 10 oder 11 (64 Bit), etwa 110 MB, keine Installation: Datei laden und st
 |---|---|---|
 | ![Glimmerwald](docs/bilder/glimmerwald.jpg) | ![Aschegrund](docs/bilder/aschegrund.jpg) | ![Sternenbruch](docs/bilder/sternenbruch.jpg) |
 
+Jede Karte entsteht neu und ist 250 Meter breit: Wälder und offenes Land, ein Fluss mit Brücken, Altäre, bewachte Truhen und Erzadern. Mit **M** siehst du die ganze Welt.
+
+![Die ganze Karte](docs/bilder/weltkarte.jpg)
+
 ## Vier Helden
 
 ![Heldenwahl](docs/bilder/helden.jpg)
@@ -95,6 +99,7 @@ Es gibt kein Konto und keinen Spielserver: Eure PCs verbinden sich direkt. Mitsp
 | Maus, linke Taste halten | Angriffsrichtung bestimmen |
 | Q | Fähigkeit des Helden |
 | R | Große Fähigkeit, sobald die Leiste voll ist |
+| M oder Tab | Ganze Karte ein und aus |
 | Esc | Pause |
 | F11 | Vollbild |
 

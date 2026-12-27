@@ -86,6 +86,14 @@ export class Buehne {
     this.ziel.set(damp(this.ziel.x, zx, k, dt), damp(this.ziel.y, y * 0.4, k, dt), damp(this.ziel.z, zz, k, dt)); this.abstand = damp(this.abstand, abstand, sofort ? 1e6 : 2, dt);
   }
 
+  /** Welcher Teil des Bodens ist im Bild? [x0, z0, x1, z1] in Metern, mit Zugabe für hohe Bäume und lange Schatten. */
+  sichtfeld() {
+    const { x, z } = this.ziel, a = this.abstand; if (this.nah) return [x - 70, z - 100, x + 70, z + 14];
+    const t = Math.tan((this.kamera.fov * Math.PI) / 360), unter = Math.atan2(HOCH * a - 0.6, ZURUECK * a + 0.4), halb = (this.kamera.fov * Math.PI) / 360; // Neigung des Blicks, halber Bildwinkel
+    const hoch = HOCH * a + this.ziel.y, oben = hoch / Math.tan(unter - halb), unten = hoch / Math.tan(unter + halb), breit = (hoch / Math.sin(unter - halb)) * Math.cos(halb) * t * this.kamera.aspect, kz = z + ZURUECK * a;
+    return [x - breit - 9, kz - oben - 8, x + breit + 7, kz - unten + 8];
+  }
+
   /** Übersetzt alle Shader der Szene, solange der Ladebalken steht. Sonst stünde das erste Bild sekundenlang. */
   async waerme() {
     this.r.setRenderTarget(this.ziel1); const fertig = this.r.compileAsync(this.szene, this.kamera); this.r.setRenderTarget(null); // im selben Ziel wie später, sonst passen sie nicht

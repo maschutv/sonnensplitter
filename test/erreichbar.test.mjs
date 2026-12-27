@@ -17,8 +17,10 @@ function erreichbar(T) {
 for (const w of WELTEN) test(`${w.name}: alles Wichtige ist erreichbar`, () => {
   for (let seed = 1; seed <= 12; seed++) {
     const T = baueGelaende(w, seed * 101), da = erreichbar(T);
-    for (const a of T.altaere) assert.ok(da(a.x, a.y, a.r - 0.6), `Altar, Karte ${seed}`);
-    for (let i = 0; i < 60; i++) { const a = i * 2.4, d = 54 * Math.sqrt(i / 60), t = freierPlatz({ T }, Math.cos(a) * d, Math.sin(a) * d, 1.6), k = freierPlatz({ T }, Math.cos(a) * d, Math.sin(a) * d, 0.9); assert.ok(da(t.x, t.y, 1.8), `Tor, Karte ${seed}, Punkt ${i}`); assert.ok(da(k.x, k.y, 2.3), `Truhe, Karte ${seed}, Punkt ${i}`); for (const q of [t, k]) assert.notEqual(untergrund(T, q.x, q.y), 'fluss', `im Fluss, Karte ${seed}, Punkt ${i}`); }
+    assert.ok(T.altaere.length >= 5 && T.schaetze.length >= 3 && T.bruecken.length >= 4, `zu wenig Orte, Karte ${seed}`);
+    for (const a of [...T.altaere, ...T.schaetze]) assert.ok(da(a.x, a.y, a.r - 0.6), `Altar oder Schatz, Karte ${seed}`);
+    for (const w of T.wege) for (const [x, y] of w) assert.ok(da(x, y, 3.5), `Weg, Karte ${seed}`);
+    for (let i = 0; i < 160; i++) { const a = i * 2.4, d = (RADIUS - 8) * Math.sqrt(i / 160), t = freierPlatz({ T }, Math.cos(a) * d, Math.sin(a) * d, 1.6), k = freierPlatz({ T }, Math.cos(a) * d, Math.sin(a) * d, 0.9); assert.ok(da(t.x, t.y, 1.8), `Tor, Karte ${seed}, Punkt ${i}`); assert.ok(da(k.x, k.y, 2.3), `Truhe, Karte ${seed}, Punkt ${i}`); for (const q of [t, k]) assert.notEqual(untergrund(T, q.x, q.y), 'fluss', `im Fluss, Karte ${seed}, Punkt ${i}`); }
   }
 });
 

@@ -74,6 +74,7 @@ const spielerAn = (geraet) => (geraete.length < 2 ? G.ich : G.spieler[geraete.in
 
 function aktion(a, geraet = '', knopf = -1) {
   const pad = geraet.startsWith('pad');
+  if (a === 'karte') { if (modus === 'spiel') anzeige.karte(); return modus === 'spiel'; } // true: Taste verbraucht
   if (modus === 'spiel' && online.runde) { if (!G.ergebnis) online.aktion(a, eingabe.lies('alles', buehne, G, G.p)); return; }
   if (modus === 'spiel' && G && !G.ergebnis) {
     if (a === 'pause' || a === 'verlassen') { modus = 'halt'; return schirme.pause(G); }

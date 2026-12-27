@@ -2,7 +2,7 @@
 
 import { rnd, TAU, turnTo, damp, pick } from '../core/util.js';
 import { BOSSE } from '../daten/gegner.js';
-import { schiebeHeraus } from './gelaende.js';
+import { schiebeHeraus, RADIUS } from './gelaende.js';
 import { emit, haerte, wucht, verletze, feindschuss, warnung, spaeter, zone } from './kampf.js';
 import { neuerGegner, schwarmArt } from './schwarm.js';
 import { naechsteFigur, kaempfende, anker } from './spieler.js';
@@ -102,11 +102,11 @@ export function bewegeBoss(G, dt) {
   if (b.zustand === 'jagt') {
     b.face = turnTo(b.face, Math.atan2(dy, dx), 4 * dt);
     const halte = b.fliegt ? 6 : 2.4;
-    if (d > halte) { vx = (dx / d) * b.speed; vy = (dy / d) * b.speed; } else if (b.fliegt) { vx = (-dy / d) * b.speed; vy = (dx / d) * b.speed; }
+    const v = b.speed * (d > 18 ? 2.2 : 1); if (d > halte) { vx = (dx / d) * v; vy = (dy / d) * v; } else if (b.fliegt) { vx = (-dy / d) * b.speed; vy = (dx / d) * b.speed; }
     if (b.zt <= 0) { const m = b.muster; b.zustand = 'greift'; if (G.spieler.length > 1) b.ziel = pick(kaempfende(G))?.p; const art = m[b.folge++ % m.length]; b.zt = (MUSTER[art] || TITANMUSTER[art])(G, b); }
   } else if (b.zt <= 0) { b.unverwundbar = b.tief = false; b.zustand = 'jagt'; b.zt = (b.wut ? 0.55 : 1.0) + rnd(0, 0.4); spiele(b, 'move'); }
   b.mx = damp(b.mx, vx, 5, dt); b.my = damp(b.my, vy, 5, dt);
   b.x += b.mx * dt; b.y += b.my * dt; b.vx = b.vy = 0;
-  if (!b.fliegt) schiebeHeraus(G.T, b); else { const l = Math.hypot(b.x, b.y); if (l > 58) { b.x *= 58 / l; b.y *= 58 / l; } }
+  if (!b.fliegt) schiebeHeraus(G.T, b); else { const l = Math.hypot(b.x, b.y) / (RADIUS - 4); if (l > 1) { b.x /= l; b.y /= l; } }
   if (!b.unverwundbar && !b.tief) for (const { p: q } of G.spieler) if (Math.hypot(q.x - b.x, q.y - b.y) < b.r + q.r) verletze(G, b.dmg, b.x, b.y, q);
 }

@@ -5,6 +5,9 @@
 
 import { saubererText } from '../core/text.js';
 
+const JE_METER = 200;
+export const ORT_MAX = 160;
+
 export class Schreiber {
   constructor(groesse = 2048) { this.b = new Uint8Array(groesse); this.v = new DataView(this.b.buffer); this.n = 0; }
 
@@ -20,8 +23,8 @@ export class Schreiber {
   f32(w) { const i = this.platz(4); this.v.setFloat32(i, Number.isFinite(w) ? w : 0); return this; }
   bytes(q) { const i = this.platz(q.length); this.b.set(q, i); return this; }
 
-  /** Ort auf der Karte (Meter, auf 4 mm genau, höchstens ±128 m). */
-  ort(w) { return this.i16(w * 256); }
+  /** Ort auf der Karte (Meter, auf 5 mm genau, höchstens ±ORT_MAX). */
+  ort(w) { return this.i16(w * JE_METER); }
   /** Winkel im Bogenmaß als 1/65536 einer Umdrehung. */
   winkel(w) { return this.u16(((w / TAU) % 1 + 1) % 1 * 65535); }
   /** Farbe '#rrggbb' in zwei Bytes. */
@@ -47,7 +50,7 @@ export class Leser {
   /** Nummer in einer Liste mit n Einträgen. */
   aus(liste) { const i = this.u8(); if (i >= liste.length) throw new RangeError('unbekannte Kennung'); return liste[i]; }
 
-  ort() { return this.i16() / 256; }
+  ort() { return this.i16() / JE_METER; }
   winkel() { return (this.u16() / 65535) * TAU; }
   farbe() { return farbText(this.u16()); }
   text(max = 90) { const l = this.u16(); if (l > max * 4) throw new RangeError('Text zu lang'); return saubererText(DEKODIERER.decode(this.bytes(l)), max); }
