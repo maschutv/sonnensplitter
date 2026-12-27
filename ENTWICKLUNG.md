@@ -5,7 +5,13 @@ Aufbau und Technik von Sonnensplitter. Zum Spielen siehe [README](README.md).
 Entwickeln: `npm start` · Tests: `npm test` · Balance mit Spielautomat: `node tools/balance.mjs bram,liss 3 level 1` (Helden, Läufe, Spielart, Level oder Welt ab 0, Käufe je Gabe), alle Level auf einmal: `sh tools/tabelle.sh` · Exe: `npm run build`
 
 ## Spielarten
-Level (neun, öffnen sich der Reihe nach), Die Reise, Endlose Nacht, Sonnenwacht, Fürstenjagd, Tagesprobe. Werte und Regeln stehen in `game/js/daten/modi.js`, der Ablauf in `game/js/spiel/modi.js`. Eine neue Spielart braucht je einen Eintrag dort.
+Level (neun, öffnen sich der Reihe nach), Die Reise, Endlose Nacht, Sonnenwacht, Fürstenjagd, Titanenjagd, Tagesprobe. Werte und Regeln stehen in `game/js/daten/modi.js`, der Ablauf in `game/js/spiel/modi.js`. Eine neue Spielart braucht je einen Eintrag dort.
+
+## Titanenjagd und Zugabe
+Titanen, Lohn und Prüfungen: `daten/titanen.js`, Ablauf: `spiel/titanenjagd.js` (`G.jagd`), Angriffsmuster: `spiel/titanmuster.js`, Modelle: `blender/titanen.py`. Die Zugabe nach einem Sieg steht in `spiel/zugabe.js` (`G.riss`, `G.zugabe`); für Bestzeiten zählt `G.siegZeit`. Muster, Lohn und Prüfungen reisen online als Nummer mit: nur anhängen und `FASSUNG` erhöhen.
+
+## Waffen und Sternerz
+Namen und Preise: `daten/waffen.js`, Verhalten: `spiel/angriffe.js` (je Held drei, gleiche Reihenfolge), Modelle: `blender/waffen.py`. Jede Waffe ergibt ein eigenes Heldenmodell (`bram`, `bram1`, `bram2`). Das Symbolblatt `waffen.jpg` entsteht aus den Modellen: `blender -b -P blender/waffenbilder.py -- <ordner>`, danach `python tools/waffenblatt.py <ordner>`. Balance einer Waffe: letzte Zahl beim Aufruf von `tools/balance.mjs`.
 
 ## Aussehen der Welten
 Der Boden ist gemalt, ohne Bilddateien: `grafik/boden.js` mischt wenige Farben mit ausgefransten Rändern. Alle Farben einer Welt stehen in `daten/welten.js` (`boden`, `wiese`, `farben`). Laub, Gras und Findlinge (`blender/natur.py`) sind fast weiß und bekommen ihre Farbe erst dort. Wo etwas steht, bestimmt `spiel/gelaende.js` aus der Zufallszahl des Laufs. Online rechnet jeder PC das Gelände selbst aus: Ändert sich dort etwas, `FASSUNG` erhöhen.
@@ -61,7 +67,7 @@ Alles, was einem Helden gehört, steckt in einem Spieler-Objekt (`game/js/spiel/
 - `game/js/spiel/` reine Spiellogik ohne Grafik, meldet Ereignisse über `G.ev`
 - `game/js/grafik/` Three.js: Figuren (`modelle.js`), Boden, Partikel, Kamera; `darstellung.js` übersetzt Ereignisse in Effekte
 - `game/js/klang/` Geräusche und Musik, im Programm erzeugt · `game/js/ui/` Anzeige und Menüs · `game/js/daten/` alle Werte
-- `blender/` Python-Quellen aller 93 Modelle. Neu exportieren: `blender -b -P blender/alles_exportieren.py`. Steckt Brams Hammer im Körper? `python blender/durchdringung.py`
+- `blender/` Python-Quellen aller 109 Modelle. Neu exportieren: `blender -b -P blender/alles_exportieren.py`. Steckt Brams Hammer im Körper? `python blender/durchdringung.py`
 
 ## Herkunft
 Figuren, Welten und Musik sind selbst gebaut. Titelbild und Symbole stammen aus Google Flow. Three.js (MIT) liegt in `game/vendor/three`.

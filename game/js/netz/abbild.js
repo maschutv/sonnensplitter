@@ -10,6 +10,7 @@ import { HELDEN } from '../daten/helden.js';
 import { ALPHAS } from '../daten/alphas.js';
 import { KRAEFTE } from '../daten/kraefte.js';
 import { BEGLEITER, TIER_MAX, reife } from '../daten/begleiter.js';
+import { LOHN, PHASEN, PRUEFUNGEN } from '../daten/titanen.js';
 import { Schreiber, Leser } from './puffer.js';
 
 export const TAKT = 0.05, SICHT = 30, PAKET = 1100;
@@ -17,9 +18,9 @@ export const ART = { welt: 1, gegner: 2, schuesse: 3, feindschuesse: 4, zonen: 5
 const ALLES = 0xffffffff;
 
 const TYPEN = [...Object.keys(GEGNER), ...Object.keys(BOSSE)], AUFTRAG_IDS = Object.keys(AUFTRAEGE), HELD_IDS = HELDEN.map((h) => h.id);
-const CLIPS = ['move', 'attack', 'cast', 'slam', 'roar', 'death'], MODELLE = ['splitter', 'kugel', 'sichel', 'feder', 'wurfhammer', 'zahnrad'];
+const CLIPS = ['move', 'attack', 'cast', 'slam', 'roar', 'death'], MODELLE = ['splitter', 'kugel', 'sichel', 'feder', 'wurfhammer', 'zahnrad', 'wurfaxt', 'stachelkugel'];
 const ZONEN = ['gift', 'feuer', 'sturm', 'lava', 'magnet', 'bluete', 'pilz', 'turm'], FORMEN = ['kreis', 'linie', 'kegel'], ERGEBNISSE = [null, 'gefallen', 'welt', 'sieg'];
-const SPRUENGE = ['wurf', 'wirbel'], BEUTE = ['xp', 'herz', 'magnet', 'muenze', 'truhe', 'stern'], ANSAGEN = ['gefahr', 'altar', 'welle'];
+const SPRUENGE = ['wurf', 'wirbel'], BEUTE = ['xp', 'herz', 'magnet', 'muenze', 'truhe', 'stern', 'erz'], ANSAGEN = ['gefahr', 'altar', 'welle'];
 const flaggen = (...f) => f.reduce((s, w, i) => s | (w ? 1 << i : 0), 0), hat = (b, i) => (b & (1 << i)) !== 0;
 const nummer = (liste, w) => { const i = liste.indexOf(w); if (i < 0) throw new Error(`Abbild: „${w}“ fehlt in der Liste`); return i; };
 /** Werte von 0 bis max in einem oder zwei Bytes. */
@@ -128,28 +129,46 @@ function liesFigur(l) {
 export function schreibeWelt(G, lauf, ack) {
   const s = new Schreiber(1024), b = G.boss, A = G.altar, q = G.portal;
   kopf(s, ART.welt, lauf).u32(ack.nr).u16(Math.min(2, ack.seit) * 1000);
-  s.u8(flaggen(b, A, q, G.stein, G.bossTot, G.siegIn > 0, b?.wut, G.auftrag)).u8(ERGEBNISSE.indexOf(G.ergebnis)).f32(G.stageZeit).f32(G.xp).u32(G.kills).u32(G.staub).u16(G.welle).u16(G.rausch.n).u16(G.rausch.best);
+  s.u8(flaggen(b, A, q, G.stein, G.bossTot, G.siegIn > 0, b?.wut, G.auftrag)).u8(flaggen(G.riss, G.zugabe, G.jagd, b?.tief)).u8(ERGEBNISSE.indexOf(G.ergebnis)).f32(G.stageZeit).f32(G.xp).u32(G.kills).u32(G.staub).u16(G.erz).u16(G.welle).u16(G.rausch.n).u16(G.rausch.best);
   if (b) { s.u8(nummer(TYPEN, b.typ)).u32(b.nid ?? 0).f32(b.hp).f32(b.maxHp); zeitKurz(s, b.clipT % 60); }
   if (A) { s.ort(A.x).ort(A.y).u16(A.r * 100); zeitKurz(s, A.laden); }
   if (q) s.ort(q.x).ort(q.y);
   if (G.auftrag) { const w = G.auftrag; s.u8(nummer(AUFTRAG_IDS, w.art)).u8(flaggen(w.an, w.keim)).ort(w.x).ort(w.y).ort(w.zx).ort(w.zy).u8(teil(Math.min(1, Math.max(0, w.stand)), 1)).u8(teil(w.keim ? Math.max(0, w.hp / w.maxHp) : 0, 1)).u8(teil(Math.max(0, w.blitz || 0), 1)); zeitKurz(s, w.rest); }
   if (G.stein) s.f32(G.stein.hp).u8(teil(Math.max(0, G.stein.blitz), 1));
+  if (G.riss) s.ort(G.riss.x).ort(G.riss.y).u8(teil(G.riss.laden, 1));
+  if (G.zugabe) s.f32(G.zugabe.t);
+  if (G.jagd) schreibeJagd(s, G.jagd);
+  const adern = G.adern.slice(0, 8); s.u8(adern.length); for (const e of adern) s.ort(e.x).ort(e.y);
   s.u8(G.spieler.length); for (const sp of G.spieler) schreibeFigur(s, sp);
   return s.fertig();
+}
+function schreibeJagd(s, J) {
+  s.u8(nummer(PHASEN, J.phase)).u8(J.titan ? nummer(TYPEN, J.titan) : 255).u8(J.lohn).u8(J.punkte);
+  s.u8(J.steine.length); for (const q of J.steine) s.ort(q.x).ort(q.y).u8(nummer(TYPEN, q.typ)).u8(q.lohn).u8(teil(Math.min(1, q.laden), 1));
+  s.u8(J.proben.length); for (const q of J.proben) s.ort(q.x).ort(q.y).u8(q.art).u8(teil(Math.min(1, q.laden), 1));
+}
+function liesJagd(l) {
+  const fuerst = (i) => { const t = TYPEN[i]; if (!BOSSE[t]) throw new RangeError('Titan'); return t; }, lohn = (i) => { if (!LOHN[i]) throw new RangeError('Lohn'); return i; }, menge = () => { const n = l.u8(); if (n > 4) throw new RangeError('Steine'); return { length: n }; };
+  const phase = l.aus(PHASEN), t = l.u8(), J = { phase, titan: t === 255 ? null : fuerst(t), lohn: lohn(l.u8()), punkte: l.u8() };
+  J.steine = Array.from(menge(), () => ({ x: l.ort(), y: l.ort(), typ: fuerst(l.u8()), lohn: lohn(l.u8()), laden: ganz(l.u8(), 1) }));
+  J.proben = Array.from(menge(), () => { const q = { x: l.ort(), y: l.ort(), art: l.u8(), laden: ganz(l.u8(), 1) }; if (!PRUEFUNGEN[q.art]) throw new RangeError('Prüfung'); return q; });
+  return J;
 }
 function liesAuftrag(l) {
   const o = { art: l.aus(AUFTRAG_IDS) }, f = l.u8();
   return Object.assign(o, { an: hat(f, 0), keim: hat(f, 1), x: l.ort(), y: l.ort(), zx: l.ort(), zy: l.ort(), stand: ganz(l.u8(), 1), hp: ganz(l.u8(), 1), maxHp: 1, blitz: ganz(l.u8(), 1), rest: liesKurz(l) });
 }
 function liesWelt(l) {
-  const o = { ack: l.u32(), seit: l.u16() / 1000 }, f = l.u8(), e = l.u8(); if (e >= ERGEBNISSE.length) throw new RangeError('Ergebnis');
-  Object.assign(o, { bossTot: hat(f, 4), siegIn: hat(f, 5) ? 1 : 0, ergebnis: ERGEBNISSE[e], stageZeit: l.f32(0, 1e6), xp: l.f32(0, 1e9), kills: l.u32(), staub: l.u32(), welle: l.u16(), rausch: l.u16(), rauschBest: l.u16() });
-  o.boss = hat(f, 0) ? { typ: l.aus(TYPEN), nid: l.u32(), hp: l.f32(-1e9, 1e9), maxHp: l.f32(1, 1e9), clipT: liesKurz(l), wut: hat(f, 6) } : null;
+  const o = { ack: l.u32(), seit: l.u16() / 1000 }, f = l.u8(), f2 = l.u8(), e = l.u8(); if (e >= ERGEBNISSE.length) throw new RangeError('Ergebnis');
+  Object.assign(o, { bossTot: hat(f, 4), siegIn: hat(f, 5) ? 1 : 0, ergebnis: ERGEBNISSE[e], stageZeit: l.f32(0, 1e6), xp: l.f32(0, 1e9), kills: l.u32(), staub: l.u32(), erz: l.u16(), welle: l.u16(), rausch: l.u16(), rauschBest: l.u16() });
+  o.boss = hat(f, 0) ? { typ: l.aus(TYPEN), nid: l.u32(), hp: l.f32(-1e9, 1e9), maxHp: l.f32(1, 1e9), clipT: liesKurz(l), wut: hat(f, 6), tief: hat(f2, 3) } : null;
   if (o.boss && !BOSSE[o.boss.typ]) throw new RangeError('Fürst');
   o.altar = hat(f, 1) ? { x: l.ort(), y: l.ort(), r: l.u16() / 100, laden: liesKurz(l) } : null;
   o.portal = hat(f, 2) ? { x: l.ort(), y: l.ort(), t: 0 } : null;
   o.auftrag = hat(f, 7) ? liesAuftrag(l) : null;
   o.stein = hat(f, 3) ? { hp: l.f32(0, 1e6), blitz: ganz(l.u8(), 1) } : null;
+  o.riss = hat(f2, 0) ? { x: l.ort(), y: l.ort(), laden: ganz(l.u8(), 1) } : null; o.zugabe = hat(f2, 1) ? { t: l.f32(0, 1e6) } : null; o.jagd = hat(f2, 2) ? liesJagd(l) : null;
+  const adern = l.u8(); if (adern > 8) throw new RangeError('Erzadern'); o.adern = Array.from({ length: adern }, () => ({ x: l.ort(), y: l.ort() }));
   const n = l.u8(); if (n > 4) throw new RangeError('Spieler');
   o.figuren = Array.from({ length: n }, () => liesFigur(l));
   return o;
@@ -178,12 +197,12 @@ const EREIGNISSE = {
   blitz: { ...L, farbe: 'farbe', dick: 'ja' }, einschlag: { ...O, farbe: 'farbe' }, schnitt: { ...L, farbe: 'farbe' }, spur: { ...O, farbe: 'farbe' }, strahl: { ...O, a: 'winkel', len: 'laenge', breite: 'laenge', farbe: 'farbe' }, frost: { ...O, r: 'laenge' },
   dorn: { ...O, s: 'laenge' }, wurzeln: { ...O, r: 'laenge' }, meteor: { ...O, r: 'laenge', dauer: 'laenge', feind: 'ja' }, rolle: { ...O, a: 'winkel' }, knapp: O, autsch: { ...O, d: 'zahl' }, heilung: { ...O, d: 'zahl' }, gerettet: O, stufe: { ...O, stufe: 'ganz' },
   wirkt: { ...O, art: 'taste', held: 'held' }, boss: { ...O, name: 'text', titel: 'text' }, wut: { ...O, farbe: 'farbe' }, bossTot: { ...O, farbe: 'farbe', name: 'text', tor: 'ja' }, altar: O, truhe: O, sog: O, gefallen: O, stern: { ...O, dauer: 'laenge', farbe: 'farbe' }, kraft: { ...O, art: 'ganz', farbe: 'farbe' }, waechst: { ...O, art: 'ganz', stufe: 'ganz', farbe: 'farbe' }, licht: L, erfuellt: {},
-  ansage: { text: 'text', art: 'ansage' }, rausch: { n: 'ganz' }, xp: { wert: 'zahl' }, muenze: {}, ultEnde: {}, gift: {}, schnauben: O, spuckt: O, ring: O, zuender: O,
+  ansage: { text: 'text', art: 'ansage' }, rausch: { n: 'ganz' }, xp: { wert: 'zahl' }, muenze: {}, ultEnde: {}, gift: {}, erz: O, dampf: { ...O, a: 'winkel', r: 'laenge', breit: 'laenge', farbe: 'farbe' }, schnauben: O, spuckt: O, ring: O, zuender: O,
 };
 const NAMEN = Object.keys(EREIGNISSE);
 /** Kommt sicher an, auch wenn die Leitung Pakete verliert. */
 const WICHTIG = new Set(['boss', 'wut', 'bossTot', 'ansage', 'rausch', 'stufe', 'gefallen', 'gerettet', 'altar', 'truhe', 'autsch', 'heilung', 'wirkt', 'meteor', 'stern', 'kraft', 'waechst', 'erfuellt']);
-const PERSOENLICH = new Set(['xp', 'muenze', 'ultEnde', 'knapp', 'gift']), UEBERALL = new Set(['boss', 'bossTot', 'wut', 'altar', 'gefallen', 'ansage', 'rausch', 'stern', 'erfuellt']);
+const PERSOENLICH = new Set(['xp', 'muenze', 'erz', 'ultEnde', 'knapp', 'gift']), UEBERALL = new Set(['boss', 'bossTot', 'wut', 'altar', 'gefallen', 'ansage', 'rausch', 'stern', 'erfuellt']);
 const HOER = 26, TREFFER_JE_TAKT = 45;
 
 /** Bekommt Spieler s dieses Ereignis zu sehen und zu hören? Gilt auch für den Bildschirm des Gastgebers. */

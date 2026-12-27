@@ -73,7 +73,7 @@ export class Modiwahl {
     d.append(neu('dt', '', WELTEN[t.welt].name), neu('dd', '', 'Der Ort von heute')); for (const id of t.regeln) d.append(neu('dt', '', REGELN[id].name), neu('dd', '', REGELN[id].text));
     return [d, neu('p', 'beste', b.datum === t.datum && b.zeit ? `Heute geschafft in ${fmtTime(b.zeit)}` : 'Heute noch nicht geschafft')];
   }
-  bestzeit(art) { const B = this.stand.beste, z = B[art], alt = art === 'jagd' && B.jagdAlt; return neu('p', 'beste', `${z ? `Bestzeit: ${fmtTime(z)}` : 'Noch keine Bestzeit'}${alt ? `. Vor Version 1.6.0, als die Jagd leichter war: ${fmtTime(alt)}` : ''}`); }
+  bestzeit(art) { const B = this.stand.beste, z = B[art], alt = art === 'jagd' && B.jagdAlt; return neu('p', 'beste', `${z ? `Bestzeit: ${fmtTime(z)}` : 'Noch keine Bestzeit'}${alt ? `. Vor Version 1.6.0, als die Jagd leichter war: ${fmtTime(alt)}` : ''}${B.zugabe ? `. Längste Zugabe: ${fmtTime(B.zugabe)}` : ''}`); }
 }
 
 export class Team {

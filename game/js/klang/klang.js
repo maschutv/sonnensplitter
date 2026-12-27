@@ -89,6 +89,8 @@ const KLAENGE = {
   blitz(k) { if (k.darf('blitz', 0.08)) k.zisch({ f: 5200, f2: 1300, zeit: 0.12, laut: 0.1, q: 2.5 }); },
   einschlag(k) { if (k.darf('einschlag', 0.09)) { k.zisch({ f: 6000, f2: 400, zeit: 0.22, laut: 0.18, hall: 0.3 }); k.ton({ f: 95, f2: 40, zeit: 0.2, laut: 0.22 }); } },
   schnitt(k) { if (k.darf('schnitt', 0.06)) k.zisch({ f: 1800, f2: 6500, zeit: 0.13, an: 0.02, laut: 0.15, q: 3 }); },
+  dampf(k) { if (k.darf('dampf', 0.09)) k.zisch({ f: rnd(700, 1000), f2: 380, zeit: 0.2, an: 0.03, laut: 0.09, q: 0.7 }); },
+  erz(k) { if (k.darf('erz', 0.06)) { k.ton({ f: rnd(1850, 1950), zeit: 0.3, laut: 0.07, form: 'triangle', hall: 0.7 }); k.ton({ f: 2850, zeit: 0.22, laut: 0.04, start: 0.05, hall: 0.8 }); } },
   strahl(k) { if (k.darf('strahl', 0.1)) { k.ton({ f: 1200, f2: 300, zeit: 0.35, laut: 0.1, form: 'sawtooth', filter: 2600, hall: 0.5 }); k.zisch({ f: 3000, f2: 900, zeit: 0.3, laut: 0.1 }); } },
   frost(k) { for (let i = 0; i < 4; i++) k.ton({ f: 1500 + i * 420, zeit: 0.4, laut: 0.035, start: i * 0.03, hall: 0.8 }); k.zisch({ f: 5000, f2: 1500, zeit: 0.4, laut: 0.09 }); },
   dorn(k) { if (k.darf('dorn', 0.055)) k.zisch({ f: 500, f2: 1500, zeit: 0.09, laut: 0.13, q: 2 }); },

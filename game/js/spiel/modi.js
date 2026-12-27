@@ -3,8 +3,9 @@
 // Jede Spielart kann festlegen (fehlt etwas, gilt GRUND):
 //   welt(G, i)      Nummer der Welt für Abschnitt i        abschnitte   wie viele Abschnitte ein Lauf hat
 //   betrete(G)      Vorbereitung beim Betreten             schritt(G, dt)  zusätzlicher Ablauf je Schritt
-//   bossZeit(G)     soll der Fürst jetzt kommen?           bossTot(G)   true = Sonnentor öffnen
+//   bossZeit(G)     soll der Fürst jetzt kommen?           bossTot(G, b)  true = Sonnentor öffnen
 //   mischung(G)     [Mischung, Anzahl] der Gegner          schar(G)     aus welchem Level sie stammen
+//   zugabe       nach dem letzten Sieg darf man weiterkämpfen (zugabe.js)    adern    hier wächst Sternerz
 //   uhr(G), kopf(G)  Texte für die Anzeige
 
 import { rnd, pick, fmtTime } from '../core/util.js';
@@ -15,6 +16,7 @@ import { hindernis } from './gelaende.js';
 import { emit, haerte, warnung, flaeche, wucht } from './kampf.js';
 import { kaempfende } from './spieler.js';
 import { rufeBoss } from './bosse.js';
+import { TITANENJAGD } from './titanenjagd.js';
 
 const NORMAL = { hp: 1, dmg: 1, boss: 1, zahl: 1, elite: 48, tempo: 1, groesse: 1, xp: 1, reife: 260, erbe: [] };
 export const WACHT_WELLEN = 10;
@@ -25,7 +27,7 @@ const WELLE_DAUER = { endlos: 34, wacht: 30 };
 const stand = (G) => TAKTE.findLastIndex((t) => G.stageZeit >= t);
 
 const GRUND = {
-  abschnitte: 1, altaere: true,
+  abschnitte: 1, altaere: true, adern: true, zugabe: false,
   welt: (G) => G.modus.welt || 0,
   bossZeit: (G) => G.stageZeit >= STAGE_TIME,
   bossTot: () => true,
@@ -36,12 +38,12 @@ const GRUND = {
 
 const ABLAUF = {
   level: {
-    welt: (G) => LEVEL[G.modus.nr].welt, schar: (G) => G.modus.nr,
+    zugabe: true, welt: (G) => LEVEL[G.modus.nr].welt, schar: (G) => G.modus.nr,
     betrete(G) { const l = LEVEL[G.modus.nr]; Object.assign(G.schwer, l.schwer); gibStartkarten(G, l.start); },
     kopf: (G) => `Level ${G.modus.nr + 1}, ${NAECHTE[LEVEL[G.modus.nr].nacht]}`,
   },
   reise: {
-    abschnitte: 3, welt: (G, i) => i, schar: (G) => G.weltIdx + 3 * Math.min(2, stand(G) >> 1), // nach und nach alle Arten der Welt
+    abschnitte: 3, zugabe: true, welt: (G, i) => i, schar: (G) => G.weltIdx + 3 * Math.min(2, stand(G) >> 1), // nach und nach alle Arten der Welt
     betrete(G) { G.schwer.hp = G.welt.hpMul; G.schwer.dmg = G.welt.dmgMul; G.schwer.boss = [0.7, 0.5, 0.36][G.weltIdx]; },
     kopf: (G) => `Welt ${G.weltIdx + 1} von 3`,
   },
@@ -60,7 +62,7 @@ const ABLAUF = {
     mischung: (G) => [G.mix, G.mixZahl], uhr: (G) => (G.boss ? '' : `Welle ${Math.max(1, G.welle)}`), kopf: () => 'Endlose Nacht',
   },
   wacht: {
-    altaere: false,
+    altaere: false, adern: false,
     betrete(G) {
       G.welle = 0; G.wellenRest = 2; G.schwer.reife = Infinity; G.schwer.boss = [0.42, 0.2, 0.12][G.modus.welt];
       G.stein = { x: 0, y: 0, r: 1.35, hp: KRISTALL_HP, maxHp: KRISTALL_HP, blitz: 0, stein: true };
@@ -81,14 +83,14 @@ const ABLAUF = {
     mischung: (G) => [G.mix, G.mixZahl], uhr: (G) => (G.boss ? '' : `Welle ${Math.max(1, G.welle)} von ${WACHT_WELLEN}`), kopf: () => 'Sonnenwacht',
   },
   jagd: {
-    abschnitte: 3, altaere: false, welt: (G, i) => i,
+    abschnitte: 3, altaere: false, adern: false, welt: (G, i) => i,
     // erbe: Angriffe der schon Gefallenen, so ist jeder Fürst mehr als der aus den Leveln
     betrete(G) { const i = G.weltIdx; Object.assign(G.schwer, { boss: [1.6, 1.45, 1.25][i], hp: [1, 1.8, 3][i], dmg: [0.95, 1.05, 1.4][i], erbe: [[], ['wurzeln'], ['wurzeln', 'regen']][i] }); gibStartkarten(G, i ? 3 : 12); },
     bossZeit: (G) => G.stageZeit >= 4,
     mischung: (G) => [mischungFuer(G.weltIdx, 0), 36], uhr: (G) => fmtTime(G.zeit), kopf: (G) => `Fürst ${G.weltIdx + 1} von 3`,
   },
   tag: {
-    schar: (G) => G.weltIdx + 3 * (G.seed % 3),
+    zugabe: true, schar: (G) => G.weltIdx + 3 * (G.seed % 3),
     betrete(G) {
       const l = LEVEL[G.modus.welt]; Object.assign(G.schwer, l.schwer);
       for (const id of G.modus.regeln) for (const [k, f] of Object.entries(REGELN[id].schwer || {})) G.schwer[k] *= f;
@@ -98,7 +100,7 @@ const ABLAUF = {
   },
 };
 
-export const ablauf = (G) => ({ ...GRUND, ...ABLAUF[G.modus.art] });
+export const ablauf = (G) => ({ ...GRUND, ...(G.modus.art === 'titan' ? TITANENJAGD : ABLAUF[G.modus.art]) });
 export const neueHaerte = (G) => {
   const n = G.spieler.length - 1; // mehr Spieler: zähere und zahlreichere Gegner
   G.schwer = { ...NORMAL }; G.gruppe = { hp: 1 + n * 0.55, zahl: 1 + n * 0.22 };
@@ -114,7 +116,7 @@ export function himmel(G, dt) {
 }
 
 /** Karten zu Beginn zählen wie erreichte Stufen. */
-function gibStartkarten(G, n) { for (const s of G.spieler) { s.startkarten += n; s.p.stufe += n; } }
+export function gibStartkarten(G, n) { for (const s of G.spieler) { s.startkarten += n; s.p.stufe += n; } }
 
 /** Stellt die nächste Welle zusammen: meist gemischt, jede dritte nur aus einer Art. */
 function naechsteWelle(G, menge) {

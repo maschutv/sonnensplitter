@@ -1,4 +1,4 @@
-// Kämpfe gegen die drei Nachtfürsten: Auftritt, Angriffsmuster mit Ankündigung, Wut ab halbem Leben.
+// Kämpfe gegen Nachtfürsten und Titanen: Auftritt, Angriffsmuster mit Ankündigung, Wut ab halbem Leben.
 
 import { rnd, TAU, turnTo, damp, pick } from '../core/util.js';
 import { BOSSE } from '../daten/gegner.js';
@@ -6,26 +6,28 @@ import { schiebeHeraus } from './gelaende.js';
 import { emit, haerte, wucht, verletze, feindschuss, warnung, spaeter, zone } from './kampf.js';
 import { neuerGegner, schwarmArt } from './schwarm.js';
 import { naechsteFigur, kaempfende, anker } from './spieler.js';
+import { TITANMUSTER } from './titanmuster.js';
 
-export function rufeBoss(G, typ = G.welt.boss) {
+/** staerke: Anteil am üblichen Leben, für Fürsten, die nur nebenbei auftreten. */
+export function rufeBoss(G, typ = G.welt.boss, staerke = 1) {
   const d = BOSSE[typ], p = anker(G), a = Math.atan2(-p.y, -p.x) + rnd(-0.3, 0.3);
   // Der Schwarm weicht zurück, damit der Auftritt Platz hat
   for (const e of G.gegner) if (Math.hypot(e.x - p.x, e.y - p.y) < 12) { e.vx += ((e.x - p.x) * 6) / e.masse; e.vy += ((e.y - p.y) * 6) / e.masse; }
   const b = {
-    typ, boss: true, name: d.name, titel: d.titel, x: p.x + Math.cos(a) * 10, y: p.y + Math.sin(a) * 10, r: d.r, s: 1, masse: d.masse, speed: d.speed, dmg: d.dmg, xp: d.xp, farbe: d.farbe, fliegt: typ === 'vesper',
+    typ, boss: true, name: d.name, titel: d.titel, x: p.x + Math.cos(a) * 10, y: p.y + Math.sin(a) * 10, r: d.r, s: 1, masse: d.masse, speed: d.speed, dmg: d.dmg, xp: d.xp, farbe: d.farbe, fliegt: !!d.fliegt,
     vx: 0, vy: 0, mx: 0, my: 0, face: a + Math.PI, clip: 'roar', clipT: 0, zustand: 'auftritt', zt: 1.9, blitz: 0, langsam: 0, langsamF: 1, frost: 0, brennt: 0, brennDps: 0, brennTakt: 0, auftritt: 0, muster: d.muster.flatMap((m, i) => (G.schwer.erbe[i] ? [m, G.schwer.erbe[i]] : [m])), h: 0, folge: 0, wut: false, unverwundbar: true,
   };
-  b.hp = b.maxHp = d.hp * haerte(G, 'boss') * G.gruppe.hp;
+  b.hp = b.maxHp = d.hp * haerte(G, 'boss') * G.gruppe.hp * staerke;
   schiebeHeraus(G.T, b);
   G.gegner.push(b); G.boss = b;
   emit(G, 'boss', { x: b.x, y: b.y, name: b.name, titel: b.titel });
   wucht(G, 0, 0.8);
 }
 
-const spiele = (b, clip) => { b.clip = clip; b.clipT = 0; };
+export const spiele = (b, clip) => { b.clip = clip; b.clipT = 0; };
 /** Der Fürst nimmt sich je Angriff eine Figur vor. */
-const opfer = (G, b) => (b.ziel?.hp > 0 && !b.ziel.von.waehlt ? b.ziel : (b.ziel = naechsteFigur(G, b.x, b.y)));
-const zuHeld = (G, b) => { const p = opfer(G, b); return Math.atan2(p.y - b.y, p.x - b.x); };
+export const opfer = (G, b) => (b.ziel?.hp > 0 && !b.ziel.von.waehlt ? b.ziel : (b.ziel = naechsteFigur(G, b.x, b.y)));
+export const zuHeld = (G, b) => { const p = opfer(G, b); return Math.atan2(p.y - b.y, p.x - b.x); };
 
 /** Jedes Muster startet den Angriff und liefert seine Dauer in Sekunden. */
 const MUSTER = {
@@ -67,12 +69,12 @@ const MUSTER = {
   },
   faecher(G, b) {
     spiele(b, 'cast');
-    for (let k = 0; k < (b.wut ? 5 : 3); k++) spaeter(G, 0.45 + k * 0.38, (g) => { if (b.dead) return; b.face = zuHeld(g, b); for (let i = -4; i <= 4; i++) feindschuss(g, b.x + Math.cos(b.face) * 1.6, b.y + Math.sin(b.face) * 1.6, b.face + i * 0.17 + (k % 2) * 0.085, 8.2, b.dmg * 0.6, '#ff8126', { r: 0.34 }); emit(g, 'spuckt', { x: b.x, y: b.y }); });
+    for (let k = 0; k < (b.wut ? 5 : 3); k++) spaeter(G, 0.45 + k * 0.38, (g) => { if (b.dead) return; b.face = zuHeld(g, b); for (let i = -4; i <= 4; i++) feindschuss(g, b.x + Math.cos(b.face) * 1.6, b.y + Math.sin(b.face) * 1.6, b.face + i * 0.17 + (k % 2) * 0.085, 8.2, b.dmg * 0.6, b.farbe, { r: 0.34 }); emit(g, 'spuckt', { x: b.x, y: b.y }); });
     return 2.5;
   },
   spirale(G, b) {
     spiele(b, 'cast'); const n = b.wut ? 54 : 40, dreh = Math.random() < 0.5 ? 1 : -1;
-    for (let i = 0; i < n; i++) spaeter(G, 0.45 + i * 0.05, (g) => { if (b.dead) return; for (let k = 0; k < 3; k++) feindschuss(g, b.x, b.y, dreh * i * 0.21 + (k * TAU) / 3, 5.2, b.dmg * 0.5, k ? '#ff86e0' : '#b68cff', { dreh: 0.16 * dreh }); if (i % 6 === 0) emit(g, 'ring', { x: b.x, y: b.y }); });
+    for (let i = 0; i < n; i++) spaeter(G, 0.45 + i * 0.05, (g) => { if (b.dead) return; for (let k = 0; k < 3; k++) feindschuss(g, b.x, b.y, dreh * i * 0.21 + (k * TAU) / 3, 5.2, b.dmg * 0.5, k ? b.farbe : '#b68cff', { dreh: 0.16 * dreh }); if (i % 6 === 0) emit(g, 'ring', { x: b.x, y: b.y }); });
     return 3.3;
   },
   schwingen(G, b) { // Flügelschlag: großer Kegel, stößt zurück
@@ -87,22 +89,24 @@ const MUSTER = {
   },
 };
 
+const FLUG_S = 0.26; // so schnell ist ein Sturzflug vorbei
 export function bewegeBoss(G, dt) {
   const b = G.boss;
   if (!b || b.dead) return;
   const p = opfer(G, b);
   if (!b.wut && (b.hp < b.maxHp * 0.5 || (G.pakt.wut && !b.unverwundbar))) { b.wut = true; b.speed *= 1.25; spiele(b, 'roar'); b.zustand = 'pause'; b.zt = 1.4; emit(G, 'wut', { x: b.x, y: b.y, farbe: b.farbe }); wucht(G, 0.1, 0.8); }
   const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 0.01;
-  b.zt -= dt;
+  b.zt -= dt; b.schirm = Math.max(0, (b.schirm || 0) - dt);
+  if (b.flug) { const f = b.flug; f.t += dt; const k = Math.min(1, f.t / FLUG_S); b.x = f.x0 + (f.x1 - f.x0) * k; b.y = f.y0 + (f.y1 - f.y0) * k; if (k >= 1) b.flug = null; }
   let vx = 0, vy = 0;
   if (b.zustand === 'jagt') {
     b.face = turnTo(b.face, Math.atan2(dy, dx), 4 * dt);
-    const halte = b.typ === 'vesper' ? 6 : 2.4;
-    if (d > halte) { vx = (dx / d) * b.speed; vy = (dy / d) * b.speed; } else if (b.typ === 'vesper') { vx = (-dy / d) * b.speed; vy = (dx / d) * b.speed; }
-    if (b.zt <= 0) { const m = b.muster; b.zustand = 'greift'; if (G.spieler.length > 1) b.ziel = pick(kaempfende(G))?.p; b.zt = MUSTER[m[b.folge++ % m.length]](G, b); }
-  } else if (b.zt <= 0) { b.unverwundbar = false; b.zustand = 'jagt'; b.zt = (b.wut ? 0.55 : 1.0) + rnd(0, 0.4); spiele(b, 'move'); }
+    const halte = b.fliegt ? 6 : 2.4;
+    if (d > halte) { vx = (dx / d) * b.speed; vy = (dy / d) * b.speed; } else if (b.fliegt) { vx = (-dy / d) * b.speed; vy = (dx / d) * b.speed; }
+    if (b.zt <= 0) { const m = b.muster; b.zustand = 'greift'; if (G.spieler.length > 1) b.ziel = pick(kaempfende(G))?.p; const art = m[b.folge++ % m.length]; b.zt = (MUSTER[art] || TITANMUSTER[art])(G, b); }
+  } else if (b.zt <= 0) { b.unverwundbar = b.tief = false; b.zustand = 'jagt'; b.zt = (b.wut ? 0.55 : 1.0) + rnd(0, 0.4); spiele(b, 'move'); }
   b.mx = damp(b.mx, vx, 5, dt); b.my = damp(b.my, vy, 5, dt);
   b.x += b.mx * dt; b.y += b.my * dt; b.vx = b.vy = 0;
   if (!b.fliegt) schiebeHeraus(G.T, b); else { const l = Math.hypot(b.x, b.y); if (l > 58) { b.x *= 58 / l; b.y *= 58 / l; } }
-  if (!b.unverwundbar) for (const { p: q } of G.spieler) if (Math.hypot(q.x - b.x, q.y - b.y) < b.r + q.r) verletze(G, b.dmg, b.x, b.y, q);
+  if (!b.unverwundbar && !b.tief) for (const { p: q } of G.spieler) if (Math.hypot(q.x - b.x, q.y - b.y) < b.r + q.r) verletze(G, b.dmg, b.x, b.y, q);
 }

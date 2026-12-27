@@ -4,7 +4,7 @@ import { Buehne } from './grafik/buehne.js';
 import { Darstellung } from './grafik/darstellung.js';
 import { Klang } from './klang/klang.js';
 import { Eingabe } from './core/eingabe.js';
-import { lade, sichere, kaufe, verbuche } from './core/speicher.js';
+import { lade, sichere, ausruestung, kaufe, schmiede, trage, verbuche } from './core/speicher.js';
 import { mitPaktlohn } from './daten/pakte.js';
 import { Taten } from './core/taten.js';
 import { createGame, update, naechsteWelt } from './spiel/spiel.js';
@@ -16,7 +16,6 @@ import { Anzeige } from './ui/anzeige.js';
 import { Schirme } from './ui/schirme.js';
 import { zeigeUpdate } from './ui/update.js';
 import { Erfolgsmeldung } from './ui/erfolge.js';
-import { HELDEN } from './daten/helden.js';
 import { Online } from './online.js';
 
 const $ = (s) => document.querySelector(s), stand = lade();
@@ -34,21 +33,24 @@ let probe = null; // Spielwelt hinter der Heldenwahl
 const schirme = new Schirme(stand, {
   klang: (a) => klang.menue(a),
   raum() { return online.runde ? (online.gastgeber ? 'gastgeber' : 'gast') : null; },
-  schirm(id) { if (id === 'raum') online.uebernimmModus(); if (G && modus !== 'menue') anzeige.versteckt(id !== null); if (id === 'helden' && !probe) { probe = createGame(stand.held, {}, 11); probe.ev.length = 0; probe.p.face = 1.2; probe.p.schutz = 0; bild.betrete(probe); } if (id === 'titel') { probe = null; pruefeErfolge(); } },
-  vorschau(id) { if (!probe) return; probe.held = HELDEN.find((h) => h.id === id); probe.p.angriff = { a: 1.2, t: 0, dauer: 0.5, n: 0 }; puls = 0; bild.figuren = []; },
+  schirm(id) { if (id === 'raum') online.uebernimmModus(); if (G && modus !== 'menue') anzeige.versteckt(id !== null); if (id === 'helden' && !probe) { probe = createGame(stand.held, ausruestung(stand, stand.held), 11); probe.ev.length = 0; probe.p.face = 1.2; probe.p.schutz = 0; bild.betrete(probe); } if (id === 'titel') { probe = null; pruefeErfolge(); } },
+  /** Held und Waffe, die vor der Kamera stehen. */
+  vorschau(held) { if (!probe) return; probe.held = held; probe.p.angriff = { a: 1.2, t: 0, dauer: 0.5, n: 0 }; puls = 0; bild.figuren = []; },
   sichere() { sichere(stand); },
   kaufe(held, id) { const ok = kaufe(stand, held, id); klang.menue(ok ? 'kauf' : 'nein'); if (ok) sichere(stand); },
-  optionen() { sichere(stand); klang.stelle(stand.optionen); buehne.setzeQualitaet(stand.optionen.guete); },
+  schmiede(held, nr) { const ok = schmiede(stand, held, nr); klang.menue(ok ? 'kauf' : 'nein'); if (ok) sichere(stand); },
+  trage(held, nr) { if (trage(stand, held, nr)) { klang.menue('klick'); sichere(stand); } },
+  optionen() { bild?.stelle(stand.optionen); sichere(stand); klang.stelle(stand.optionen); buehne.setzeQualitaet(stand.optionen.guete); },
   vollbild(an) { globalThis.fenster?.vollbild(an); },
   starte() {
     if (modus === 'spiel') return;
     if (online.runde) { online.runde.modus = schirme.modi.modus(); online.runde.starte(); return; }
     const { helden } = schirme.team, wohin = schirme.modi.modus(); geraete = schirme.team.geraete; eingabe.getrennt = geraete.includes('pfeile');
     stand.held = helden[0]; stand.gespielt = true; sichere(stand); modus = 'halt';
-    blende(() => { probe = null; G = createGame(helden, helden.map((id) => stand.schrein[id].gekauft), undefined, wohin); bild.betrete(G); buehne.dunkel = 0; anzeige.starte(G); schirme.oeffne(null); modus = 'spiel'; endeIn = 0; });
+    blende(() => { probe = null; G = createGame(helden, helden.map((id) => ausruestung(stand, id)), undefined, wohin); bild.betrete(G); buehne.dunkel = 0; anzeige.starte(G); schirme.oeffne(null); modus = 'spiel'; endeIn = 0; });
   },
   weiter() { if (online.runde) return online.pause(false); if (modus === 'halt' && G) { schirme.oeffne(null); modus = 'spiel'; } },
-  aufgeben() { if (online.runde) return online.aufgeben(); if (G) { G.ergebnis = 'gefallen'; abschluss(false, true); } },
+  aufgeben() { if (online.runde) return online.aufgeben(); if (G) { const sieg = G.siegZeit !== null; G.ergebnis = sieg ? 'sieg' : 'gefallen'; abschluss(sieg, true); } },
   heim() { if (online.runde) online.verlasse(); else heim('titel'); },
   zumRaum() { if (online.gastgeber) online.runde.zumRaum(); },
 });
@@ -80,7 +82,7 @@ function aktion(a, geraet = '', knopf = -1) {
     als(G, s, () => { if (a === 'rolle') rolle(G, ein); else if (a === 'q') wirkeQ(G, ein); else if (a === 'r') wirkeR(G); });
   } else if (schirme.jetzt === 'wahl') {
     const nr = spielerAn(geraet)?.nr; if (nr === undefined) return;
-    if (a.startsWith('wahl')) schirme.wahl.waehle(nr, +a[4] - 1); else if (a === 'ok' || knopf === 0 || (a === 'rolle' && geraet === 'pfeile')) schirme.wahl.waehle(nr); else if (knopf === 2) schirme.wahl.mische(nr);
+    if (a.startsWith('wahl')) schirme.wahl.waehle(nr, +a[4] - 1); else if (a === 'ok' || knopf === 0 || (a === 'rolle' && geraet === 'pfeile')) schirme.wahl.waehle(nr); else if (knopf === 2) schirme.wahl.mische(nr); else if (a === 'merke' || knopf === 4) schirme.wahl.merke(nr); else if (a === 'verbanne' || knopf === 5) schirme.wahl.verbanne(nr);
   } else if (a === 'pause' && schirme.jetzt === 'pause') { if (online.runde) online.pause(false); else { schirme.oeffne(null); modus = 'spiel'; } }
   else if (a === 'pause' || (pad && knopf === 1)) { if (G && ['hilfe', 'optionen', 'baum'].includes(schirme.jetzt)) schirme.oeffne('pause'); else schirme.zurueck(); }
   else if (pad && knopf === 0) schirme.druecke();
@@ -101,17 +103,17 @@ function waehle() {
   const start = G.spieler.some((s) => s.startkarten > 0);
   modus = 'halt'; schirme.wahl.oeffne(G.spieler); schirme.oeffne('wahl');
   const karten = new Austeilung(G, {
-    zeige(s, hand) { const klang1 = () => klang.menue('wahl'); schirme.wahl.zeige(s, hand, { nimm: (i) => { klang1(); karten.nimm(s, i, hand.id); }, mische: () => karten.mische(s, hand.id), auslosen: () => { klang1(); karten.auslosen(s, hand.id); } }); },
+    zeige(s, hand) { const klang1 = () => klang.menue('wahl'); schirme.wahl.zeige(s, hand, { nimm: (i) => { klang1(); karten.nimm(s, i, hand.id); }, mische: () => karten.mische(s, hand.id), merke: (i) => karten.merke(s, i, hand.id), verbanne: (i) => { klang.menue('nein'); karten.verbanne(s, i, hand.id); }, auslosen: () => { klang1(); karten.auslosen(s, hand.id); } }); },
     genommen() { anzeige.ausbau(G); }, fertig(s) { schirme.wahl.fertig(s); },
     alle() { for (const s of G.spieler) s.p.schutz = Math.max(s.p.schutz, 0.6); if (start) anzeige.erinnere(); schirme.oeffne(null); modus = 'spiel'; },
   });
 }
 
-const STAUB_MAX = 20000; // online meldet der Gastgeber den Fund; mehr ist in keinem Lauf möglich
+const STAUB_MAX = 20000, ERZ_MAX = 2000; // online meldet der Gastgeber den Fund; mehr ist in keinem Lauf möglich
 function abschluss(sieg, abgebrochen = false) {
   modus = 'halt'; const meine = new Set((G.frei ? [G.ich] : G.spieler).map((s) => s.held.id)), staub = Math.min(mitPaktlohn(G.modus, G.staub), STAUB_MAX); // online zählt nur der eigene Held
-  for (const id of meine) stand.schrein[id].staub += staub;
-  const e = verbuche(stand, G.modus, { sieg, zeit: G.zeit, welle: G.welle, kristall: G.stein ? G.stein.hp / G.stein.maxHp : 0, kills: G.kills, welt: G.weltIdx }); e.staub = staub;
+  const erz = Math.min(G.erz, ERZ_MAX); for (const id of meine) { stand.schrein[id].staub += staub; stand.schrein[id].erz += erz; }
+  const e = verbuche(stand, G.modus, { sieg, zeit: G.siegZeit ?? G.zeit, zugabe: G.zugabe?.t, welle: G.welle, kristall: G.stein ? G.stein.hp / G.stein.maxHp : 0, kills: G.kills, welt: G.weltIdx }); Object.assign(e, { staub, erz });
   if (sieg) taten.sieg(meine, G.modus); pruefeErfolge();
   sichere(stand); anzeige.versteckt(true); schirme.ende(G, sieg, abgebrochen, e, online.runde && { gastgeber: online.gastgeber });
 }
@@ -167,7 +169,7 @@ const messung = { zeiten: [], bild(dt) { this.zeiten.push(dt * 1000); if (this.z
 (async function start() {
   try {
     buehne = new Buehne($('#spiel')); buehne.setzeQualitaet(stand.optionen.guete); bild = new Darstellung(buehne);
-    await bild.lade((a) => { $('#laden .voll').style.transform = `scaleX(${a})`; });
+    await bild.lade((a) => { $('#laden .voll').style.transform = `scaleX(${a})`; }); bild.stelle(stand.optionen);
     bild.betrete(createGame(stand.held, {}, 11)); await buehne.waerme();
     addEventListener('resize', () => buehne.groesse(innerWidth, innerHeight)); schirme.oeffne('titel'); requestAnimationFrame(schleife);
   } catch (e) { console.error(e); $('#fehler').textContent = `Das Spiel konnte nicht starten: ${e.message}`; }

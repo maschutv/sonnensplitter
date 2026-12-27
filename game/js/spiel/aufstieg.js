@@ -29,6 +29,11 @@ export function werteFuer(G, s) {
   return S;
 }
 
+export const gleicheKarte = (a, b) => !!a && !!b && a.art === b.art && a.id === b.id && a.weg === b.weg;
+/** Nur gewöhnliche Karten lassen sich merken oder verbannen; was jeder Held von Anfang an hat, lässt sich nicht verbannen. */
+export const merkbar = (a) => ['faehigkeit', 'passiv', 'relikt'].includes(a.art);
+export const verbannbar = (a) => merkbar(a) && !['held', 'q', 'r'].includes(a.id);
+
 /** Ab dieser Stufe entwickelt sich der voll ausgebaute Grundangriff. */
 export const EVO_AB = 10;
 
@@ -49,7 +54,7 @@ function glanzFuer(G, art, frei) {
 
 /**
  * Zieht bis zu `n` Angebote aus dem Baum des Helden: { art: 'weg'|'evo'|'bund'|'faehigkeit'|'passiv'|'gold'|'heilung', id, stufe, glanz? }.
- * Eine offene Gabelung (beide Wege nebeneinander), bereite Entwicklungen und Bündnisse kommen immer zuerst.
+ * Eine offene Gabelung (beide Wege nebeneinander), bereite Entwicklungen und Bündnisse kommen immer zuerst, dann die gemerkte Karte.
  */
 export function zieheAngebote(G, n = 3, art = 'stufe') {
   const out = [], B = BAUM[G.held.id], gabel = ['q', 'r'].find((ast) => wegOffen(G, ast));
@@ -57,11 +62,12 @@ export function zieheAngebote(G, n = 3, art = 'stufe') {
   for (const id in G.faehigkeiten) if (evoBereit(G, id) && out.length < n) out.push({ art: 'evo', id, stufe: MAX_STUFE });
   for (const id of offeneBuende(G)) if (out.length < n) out.push({ art: 'bund', id, stufe: 1 });
   const topf = [], eigene = B.faehigkeiten.filter((id) => G.faehigkeiten[id]);
-  const rein = (art, id, stufe, gewicht) => topf.push({ art, id, stufe, gewicht });
+  const rein = (art, id, stufe, gewicht) => { if (!G.ich.verbannt[id]) topf.push({ art, id, stufe, gewicht }); };
   for (const id in G.faehigkeiten) if (G.faehigkeiten[id] < MAX_STUFE && id !== gabel) rein('faehigkeit', id, G.faehigkeiten[id] + 1, id === 'q' || id === 'r' ? 1.5 : 2.2);
   for (const id in G.passive) if (G.passive[id] < MAX_STUFE) rein('passiv', id, G.passive[id] + 1, 1.4);
   for (const id of B.faehigkeiten) if (!G.faehigkeiten[id]) rein('faehigkeit', id, 1, eigene.length < 3 ? 2.8 : 1.2);
   for (const id of B.passive) if (!G.passive[id]) rein('passiv', id, 1, eigene.some((f) => FAEHIGKEITEN[f].passiv === id) ? 1.9 : 0.8); // eher anbieten, was eine Entwicklung öffnet
+  const m = topf.findIndex((t) => gleicheKarte(t, G.ich.gemerkt)); if (m >= 0 && out.length < n) { const [t] = topf.splice(m, 1); out.push({ art: t.art, id: t.id, stufe: t.stufe }); }
   while (out.length < n && topf.length) {
     let z = Math.random() * topf.reduce((s, t) => s + t.gewicht, 0), i = 0;
     while (i < topf.length - 1 && (z -= topf[i].gewicht) > 0) i++;
@@ -76,14 +82,15 @@ export function zieheAngebote(G, n = 3, art = 'stufe') {
 
 /** Bis zu drei Relikte, die dieser Held noch nicht hat. */
 function zieheRelikte(G, n = 3) {
-  const topf = Object.keys(RELIKTE).filter((id) => !G.ich.relikte[id]), out = [];
+  const { relikte, verbannt, gemerkt } = G.ich, topf = Object.keys(RELIKTE).filter((id) => !relikte[id] && !verbannt[id]), out = [];
+  if (gemerkt?.art === 'relikt' && topf.includes(gemerkt.id)) out.push({ art: 'relikt', id: topf.splice(topf.indexOf(gemerkt.id), 1)[0], stufe: 1 });
   while (out.length < n && topf.length) out.push({ art: 'relikt', id: topf.splice((Math.random() * topf.length) | 0, 1)[0], stufe: 1 });
   return out;
 }
 /** Angebote für eine Karte dieser Art (siehe naechsteKarte). */
-export function angeboteFuer(G, art) {
+export function angeboteFuer(G, art, n = 3) {
   if (art === 'ei') return BEGLEITER.slice(1).map(({ id }) => ({ art: 'begleiter', id, stufe: 1 }));
-  const r = art === 'relikt' ? zieheRelikte(G) : []; return r.length ? r : zieheAngebote(G, 3, art);
+  const r = art === 'relikt' ? zieheRelikte(G, n) : []; return r.length ? r : zieheAngebote(G, n, art);
 }
 
 /** Nimmt die nächste offene Karte eines Spielers vom Stapel: 'start' | 'ei' | 'relikt' | 'stufe' | 'segen' | null. */

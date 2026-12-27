@@ -3,7 +3,9 @@
 import { HELDEN } from '../daten/helden.js';
 import { FAEHIGKEITEN, DAUERHAFT } from '../daten/ausbau.js';
 import { fmtTime } from '../core/util.js';
-import { preis } from '../core/speicher.js';
+import { erzpreis, preis } from '../core/speicher.js';
+import { MAX_SCHAERFE, SCHAERFE_WERT, WAFFEN, mitWaffe } from '../daten/waffen.js';
+import { angriffssymbol } from './beschriftung.js';
 import { LEVEL } from '../daten/modi.js';
 import { setzeSymbol, neu, punkte, mitFokus } from './symbole.js';
 import { Kartenwahl } from './kartenwahl.js';
@@ -20,8 +22,8 @@ export class Schirme {
     this.stand = stand; this.tu = tu; this.jetzt = 'laden'; this.vorher = 'titel'; this.wahl = new Kartenwahl($('#wahl .haende')); this.baum = new Baumansicht(); this.modi = new Modiwahl(stand, { geaendert: () => { tu.sichere(); tu.klang('klick'); } }); this.team = new Team(stand, { gewechselt: (id) => this.heldentafel(id) });
     document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.zu) this.oeffne(b.dataset.zu); else if (b.classList.contains('zurueck')) this.oeffne(this.vorher); });
     $('#los').onclick = () => tu.starte(); $('#beenden').onclick = () => window.close(); $('#weiter').onclick = () => tu.weiter(); $('#aufgeben').onclick = () => tu.aufgeben(); $('#heim').onclick = () => tu.heim(); $('#nochmal').onclick = () => tu.starte(); $('#zumraum').onclick = () => tu.zumRaum(); $('#naechstes').onclick = () => { stand.wahl.nr = this.frei; tu.starte(); };
-    const o = stand.optionen, stelle = () => { Object.assign(o, { musik: +$('#o-musik').value, klang: +$('#o-klang').value, guete: $('#o-guete').value, wackeln: $('#o-wackeln').checked, zahlen: $('#o-zahlen').checked }); tu.optionen(); };
-    $('#o-musik').value = o.musik; $('#o-klang').value = o.klang; $('#o-guete').value = o.guete; $('#o-wackeln').checked = o.wackeln; $('#o-zahlen').checked = o.zahlen; for (const i of $$('.regler input:not(#o-vollbild), .regler select')) i.addEventListener('input', stelle);
+    const o = stand.optionen, stelle = () => { Object.assign(o, { musik: +$('#o-musik').value, klang: +$('#o-klang').value, guete: $('#o-guete').value, wackeln: $('#o-wackeln').checked, zahlen: $('#o-zahlen').checked, effekte: +$('#o-effekte').value }); tu.optionen(); };
+    $('#o-effekte').value = o.effekte; $('#o-musik').value = o.musik; $('#o-klang').value = o.klang; $('#o-guete').value = o.guete; $('#o-wackeln').checked = o.wackeln; $('#o-zahlen').checked = o.zahlen; for (const i of $$('.regler input:not(#o-vollbild), .regler select')) i.addEventListener('input', stelle);
     $('#o-vollbild').addEventListener('input', (e) => tu.vollbild(e.target.checked)); $('#vollbild').onclick = () => tu.vollbild(!stand.optionen.vollbild); this.vollbild(o.vollbild);
   }
 
@@ -53,21 +55,33 @@ export class Schirme {
     this.team.zeige();
   }
   heldentafel(id) {
-    const h = HELDEN.find((q) => q.id === id), t = $('.heldentafel'); $('#helden').style.setProperty('--held', h.farbe); if (this.team.aktiv === 0) this.stand.held = id;
+    const s = this.stand.schrein[id], h = mitWaffe(HELDEN.find((q) => q.id === id), s.waffe), t = $('.heldentafel'); $('#helden').style.setProperty('--held', h.farbe); if (this.team.aktiv === 0) this.stand.held = id;
     t.querySelector('.rolle').textContent = h.rolle; t.querySelector('h2').textContent = h.name; t.querySelector('.text').textContent = h.text;
     t.querySelector('.sterne').replaceChildren(...Object.entries(h.sterne).flatMap(([k, n]) => { const d = neu('div'); for (let i = 0; i < 5; i++) d.append(neu('i', i < n ? 'an' : '')); return [neu('span', '', k), d]; }));
-    t.querySelector('.koennen').replaceChildren(...['angriff', 'q', 'r'].map((k) => { const li = neu('li'), d = neu('div'); d.append(neu('b', '', h[k].name + (k === 'q' ? ' (Q)' : k === 'r' ? ' (R)' : '')), neu('span', '', h[k].text)); li.append(setzeSymbol(neu('div'), k, id), d); return li; }));
+    t.querySelector('.koennen').replaceChildren(...['angriff', 'q', 'r'].map((k) => { const li = neu('li'), d = neu('div'); d.append(neu('b', '', h[k].name + (k === 'q' ? ' (Q)' : k === 'r' ? ' (R)' : '')), neu('span', '', h[k].text)); li.append(setzeSymbol(neu('div'), ...(k === 'angriff' ? angriffssymbol(h) : [k, id])), d); return li; }));
+    mitFokus(t.querySelector('.waffenwahl'), () => t.querySelector('.waffenwahl').replaceChildren(...WAFFEN[id].map((w, nr) => { const da = s.waffen[nr] > 0, b = neu('button', nr === s.waffe ? 'an' : ''); b.disabled = !da; b.title = da ? w.name : `${w.waffe}: im Sonnenschrein für ${erzpreis(0)} Sternerz schmieden`; b.append(setzeSymbol(neu('div'), 'waffe', `${id}.${nr}`), neu('span', '', w.waffe)); b.onclick = () => { this.tu.trage(id, nr); this.heldentafel(id); }; return b; })));
     for (const b of $$('.heldenreihe button')) b.classList.toggle('an', b.dataset.held === id);
-    this.tu.vorschau(id);
+    this.tu.vorschau(h);
   }
 
-  werkstatt() { mitFokus($('#werkstatt .reiter'), () => this.schreinReiter()); mitFokus($('.regal'), () => this.regal()); }
+  werkstatt() { mitFokus($('#werkstatt .reiter'), () => this.schreinReiter()); mitFokus($('.regal'), () => this.regal()); mitFokus($('.waffenregal'), () => this.waffenregal()); }
   schreinReiter() {
     $('#werkstatt .reiter').replaceChildren(...HELDEN.map((h) => { const b = neu('button', h === this.schrein ? 'an' : '', `${h.name.split(' ')[0]}  ${this.stand.schrein[h.id].staub.toLocaleString('de-DE')}`); b.style.setProperty('--held', h.farbe); b.onclick = () => { this.schrein = h; this.tu.klang('klick'); this.werkstatt(); }; return b; }));
   }
+  /** Drei Waffen je Held: schmieden, in die Hand nehmen und schärfen. Bezahlt wird mit Sternerz. */
+  waffenregal() {
+    const held = this.schrein, s = this.stand.schrein[held.id];
+    $('.waffenregal').replaceChildren(...WAFFEN[held.id].map((w, nr) => {
+      const stufe = s.waffen[nr], p = erzpreis(stufe), an = nr === s.waffe, d = neu('div', ['waffe', an && 'an', !stufe && 'fehlt'].filter(Boolean).join(' ')), text = neu('div'), knoepfe = neu('nav');
+      text.append(neu('b', '', w.waffe), neu('span', '', w.text)); if (stufe) text.append(neu('small', '', stufe > 1 ? `Schärfe ${stufe - 1}: +${Math.round((stufe - 1) * SCHAERFE_WERT * 100)} % Schaden` : 'Noch nicht geschärft'), punkte(stufe - 1, MAX_SCHAERFE));
+      if (stufe) { const t = neu('button', an ? 'an' : '', an ? 'In der Hand' : 'Tragen'); t.disabled = an; t.onclick = () => { this.tu.trage(held.id, nr); this.werkstatt(); }; knoepfe.append(t); }
+      const k = neu('button', 'preis', !stufe ? `Schmieden: ${p} Sternerz` : p ? `Schärfen: ${p} Sternerz` : 'Ganz scharf'); k.disabled = !p || p > s.erz; k.onclick = () => { this.tu.schmiede(held.id, nr); this.werkstatt(); }; knoepfe.append(k);
+      d.append(setzeSymbol(neu('div'), 'waffe', `${held.id}.${nr}`), text, knoepfe); return d;
+    }));
+  }
   regal() {
-    const held = this.schrein, { staub, gekauft } = this.stand.schrein[held.id];
-    $('#werkstatt header p').textContent = `Dauerhafte Stärke für ${held.name.split(' ')[0]}. Jeder Held sammelt seinen eigenen Sonnenstaub. ${held.name.split(' ')[0]} hat ${staub.toLocaleString('de-DE')}.`;
+    const held = this.schrein, { staub, erz, gekauft } = this.stand.schrein[held.id], z = (n) => n.toLocaleString('de-DE');
+    $('#werkstatt header p').textContent = `${held.name.split(' ')[0]} hat ${z(staub)} Sonnenstaub und ${z(erz)} Sternerz. Jeder Held sammelt für sich. Sternerz steckt in leuchtenden Adern, in Alphawesen und in jedem Nachtfürsten.`;
     $('.regal').replaceChildren(...Object.entries(DAUERHAFT).map(([id, d]) => { const st = gekauft[id] || 0, voll = st >= d.max, p = preis(id, st), b = neu('button'); b.disabled = voll || p > staub; b.append(neu('b', '', d.name), neu('span', '', d.text + ' je Stufe'), punkte(st, d.max), neu('span', 'preis', voll ? 'Voll ausgebaut' : `${p} Sonnenstaub`)); b.onclick = () => { this.tu.kaufe(held.id, id); this.werkstatt(); }; return b; }));
   }
 
@@ -104,11 +118,12 @@ export class Schirme {
   /** e: Rückgabe von verbuche(); online: { gastgeber } */
   ende(G, sieg, abgebrochen, e, online = null) {
     const m = G.modus, wer = G.spieler.length > 1 ? 'Ihr fallt' : `${G.held.name} fällt`, endlos = m.art === 'endlos';
-    const titel = sieg ? { level: `Level ${m.nr + 1} geschafft`, reise: 'Die Sonne brennt wieder', jagd: 'Alle Fürsten erlegt', wacht: 'Der Kristall leuchtet weiter', tag: 'Tagesprobe bestanden' }[m.art] : endlos ? `Welle ${G.welle}` : abgebrochen ? 'Lauf beendet' : m.art === 'wacht' && G.stein.hp <= 0 ? 'Der Kristall ist zerbrochen' : 'Das Licht erlischt';
-    const text = [sieg ? (e.frei !== null ? `Level ${e.frei + 1} ist jetzt offen.` : m.art === 'level' && this.stand.level >= LEVEL.length ? 'Alle neun Level sind geschafft.' : '') : abgebrochen ? '' : endlos ? `${wer} in der Endlosen Nacht.` : `${wer}. Der Sonnenstaub bleibt.`, e.bestwert ? 'Neuer Bestwert!' : '', online && !online.gastgeber ? 'Der Gastgeber entscheidet, wie es weitergeht.' : ''].filter(Boolean).join(' ');
+    const titel = sieg ? { level: `Level ${m.nr + 1} geschafft`, reise: 'Die Sonne brennt wieder', jagd: 'Alle Fürsten erlegt', titan: 'Drei Titanen erlegt', wacht: 'Der Kristall leuchtet weiter', tag: 'Tagesprobe bestanden' }[m.art] : endlos ? `Welle ${G.welle}` : abgebrochen ? 'Lauf beendet' : m.art === 'wacht' && G.stein.hp <= 0 ? 'Der Kristall ist zerbrochen' : 'Das Licht erlischt';
+    const text = [sieg ? (e.frei !== null ? `Level ${e.frei + 1} ist jetzt offen.` : m.art === 'level' && this.stand.level >= LEVEL.length ? 'Alle neun Level sind geschafft.' : G.zugabe ? 'Der Sieg war schon sicher.' : '') : abgebrochen ? '' : endlos ? `${wer} in der Endlosen Nacht.` : `${wer}. Der Sonnenstaub bleibt.`, e.bestwert ? 'Neuer Bestwert!' : '', online && !online.gastgeber ? 'Der Gastgeber entscheidet, wie es weitergeht.' : ''].filter(Boolean).join(' ');
     $('#ende h2').textContent = titel; $('#ende header p').textContent = text;
     this.frei = m.art === 'level' && sieg && m.nr + 1 < LEVEL.length ? m.nr + 1 : null; const gast = !!online && !online.gastgeber; $('#nochmal').hidden = gast; $('#zumraum').hidden = !online?.gastgeber; $('#heim').textContent = online ? 'Gruppe verlassen' : 'Zum Titel'; $('#naechstes').hidden = gast || this.frei === null; $('#nochmal').classList.toggle('haupt', this.frei === null);
-    const wert = G.stein ? [['Kristall', `${Math.ceil((G.stein.hp / G.stein.maxHp) * 100)} %`]] : endlos ? [['Welle', G.welle]] : [];
-    $('.bilanz').replaceChildren(this.zahlen([...wert, ['Zeit', fmtTime(G.zeit)], ['Stufe', G.p.stufe], ['Besiegt', G.kills.toLocaleString('de-DE')], ['Längster Rausch', G.rausch.best], ...(G.spieler.length > 1 ? this.anteile(G) : [['Schaden', Math.round(G.schaden).toLocaleString('de-DE')]]), [G.spieler.length > 1 && !G.frei ? 'Sonnenstaub je Held' : `Sonnenstaub für ${G.ich.held.name.split(' ')[0]}`, `+${e.staub}`], ...(m.pakte?.length ? [['Davon durch Nachtpakte', `+${e.staub - G.staub}`]] : [])]), this.quellen(G)); this.oeffne('ende');
+    const wert = G.stein ? [['Kristall', `${Math.ceil((G.stein.hp / G.stein.maxHp) * 100)} %`]] : endlos ? [['Welle', G.welle]] : G.zugabe ? [['Gesiegt nach', fmtTime(G.siegZeit)], ['Zugabe', fmtTime(G.zugabe.t)]] : [];
+    const erz = e.erz ? [[G.spieler.length > 1 && !G.frei ? 'Sternerz je Held' : 'Sternerz', `+${e.erz}`]] : [];
+    $('.bilanz').replaceChildren(this.zahlen([...wert, ['Zeit', fmtTime(G.zeit)], ['Stufe', G.p.stufe], ['Besiegt', G.kills.toLocaleString('de-DE')], ['Längster Rausch', G.rausch.best], ...(G.spieler.length > 1 ? this.anteile(G) : [['Schaden', Math.round(G.schaden).toLocaleString('de-DE')]]), [G.spieler.length > 1 && !G.frei ? 'Sonnenstaub je Held' : `Sonnenstaub für ${G.ich.held.name.split(' ')[0]}`, `+${e.staub}`], ...(m.pakte?.length ? [['Davon durch Nachtpakte', `+${e.staub - G.staub}`]] : []), ...erz]), this.quellen(G)); this.oeffne('ende');
   }
 }

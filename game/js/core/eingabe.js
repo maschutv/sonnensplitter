@@ -6,10 +6,10 @@
 
 const WASD = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
 const PFEILE = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
-const TASTEN = { Space: 'rolle', ShiftLeft: 'rolle', ShiftRight: 'rolle', KeyQ: 'q', KeyE: 'q', KeyR: 'r', Escape: 'pause', KeyP: 'pause', Digit1: 'wahl1', Digit2: 'wahl2', Digit3: 'wahl3', Numpad1: 'wahl1', Numpad2: 'wahl2', Numpad3: 'wahl3', Enter: 'ok', NumpadEnter: 'ok' };
+const TASTEN = { Space: 'rolle', ShiftLeft: 'rolle', ShiftRight: 'rolle', KeyQ: 'q', KeyE: 'q', KeyR: 'r', Escape: 'pause', KeyP: 'pause', Digit1: 'wahl1', Digit2: 'wahl2', Digit3: 'wahl3', Numpad1: 'wahl1', Numpad2: 'wahl2', Numpad3: 'wahl3', Enter: 'ok', NumpadEnter: 'ok', KeyF: 'merke', KeyX: 'verbanne' };
 // Nur wenn zwei an einer Tastatur sitzen: rechte Seite für die Pfeiltasten
 const TASTEN_PFEILE = { ShiftRight: 'rolle', Numpad0: 'rolle', Period: 'q', Numpad1: 'q', Slash: 'r', Numpad2: 'r', Enter: 'ok', NumpadEnter: 'ok' };
-const PAD = { 0: 'rolle', 1: 'rolle', 2: 'q', 3: 'r', 5: 'rolle', 7: 'q', 9: 'pause' };
+const PAD = { 0: 'rolle', 1: 'rolle', 2: 'q', 3: 'r', 4: 'merke', 5: 'rolle', 7: 'q', 9: 'pause' };
 const STEUERKREUZ = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] };
 const TOT = 0.22; // Totzone der Sticks
 

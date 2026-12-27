@@ -2,6 +2,8 @@
 
 import { AUFTRAEGE } from '../daten/auftraege.js';
 import { KRAEFTE } from '../daten/kraefte.js';
+import { BOSSE } from '../daten/gegner.js';
+import { LOHN, PRUEFUNGEN } from '../daten/titanen.js';
 
 const GOLD = '#ffd23a', NOT = '#ff5a4a';
 export const NAH = 5; // Meter, ab denen kein Pfeil mehr nötig ist
@@ -21,10 +23,19 @@ function hauptziel(G) {
   return G.stein && !G.siegIn ? { x: G.stein.x, y: G.stein.y, name: 'Kristall', farbe: GOLD } : null;
 }
 
-/** [{ id, x, y, name, farbe, eilig }]: das Hauptziel und eine liegende Sternschnuppe. */
+/** Wahl der Beute und Prüfsteine. immer: Name bleibt auch aus der Nähe stehen, leise: ohne Pfeile am Boden. */
+function jagdziele(G) {
+  const J = G.jagd, d = (q) => (q.x - G.ich.p.x) ** 2 + (q.y - G.ich.p.y) ** 2, nah = J.proben.reduce((a, q) => (!a || d(q) < d(a) ? q : a), null);
+  return [...J.steine.map((q, i) => ({ id: `stein${i}`, x: q.x, y: q.y, name: BOSSE[q.typ].name, zusatz: LOHN[q.lohn].name, farbe: BOSSE[q.typ].farbe, immer: true, leise: true })),
+    ...J.proben.map((q, i) => ({ id: `probe${i}`, x: q.x, y: q.y, name: PRUEFUNGEN[q.art].name, zusatz: `${PRUEFUNGEN[q.art].punkte} %`, farbe: PRUEFUNGEN[q.art].farbe, immer: true, leise: q !== nah }))];
+}
+
+/** [{ id, x, y, name, farbe, eilig, zusatz, immer, leise }]: das Hauptziel, Steine der Titanenjagd, der Nachtriss und eine liegende Sternschnuppe. */
 export function ziele(G) {
   const l = [], h = hauptziel(G), stern = G.beute.find((b) => b.art === 'stern' && !b.zieht);
   if (h) l.push({ id: 'haupt', ...h });
+  if (G.jagd) l.push(...jagdziele(G));
+  if (G.riss) l.push({ id: 'riss', x: G.riss.x, y: G.riss.y, name: 'Nachtriss', zusatz: 'weiterkämpfen', farbe: '#c07aff', immer: true, leise: true });
   if (stern) { const k = KRAEFTE[stern.wert]; l.push({ id: 'stern', x: stern.x, y: stern.y, name: k.name, farbe: k.farbe }); }
   return l;
 }

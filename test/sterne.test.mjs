@@ -15,13 +15,14 @@ import { AUFTRAEGE } from '../game/js/daten/auftraege.js';
 import { ERFOLGE } from '../game/js/daten/erfolge.js';
 import { FAEHIGKEITEN, PASSIVE } from '../game/js/daten/ausbau.js';
 import { RELIKTE } from '../game/js/daten/relikte.js';
+import { WAFFEN } from '../game/js/daten/waffen.js';
 import { Taten } from '../game/js/core/taten.js';
 import { pruefe } from '../game/js/core/speicher.js';
 
 const DT = 1 / 30, STILL = { x: 0, y: 0 }, LAUF = { nr: 1, abschnitt: 0, zeit: 1 };
 const nr = (liste, id) => liste.findIndex((e) => e?.id === id), kraft = (id) => nr(KRAEFTE, id), alpha = (id) => nr(ALPHAS, id);
 /** Leeres Spiel ohne eigene Wellen, Aufträge und Sterne. */
-const spiel = (held = 'bram') => { const G = createGame(held, {}, 5, { art: 'level', nr: 0 }); for (const s of G.spieler) { s.startkarten = 0; s.p.schutz = 0; } Object.assign(G, { sternTakt: 1e9, altarTakt: 1e9, ereignisTakt: 1e9, naechsterElite: 1e9 }); G.schwer.zahl = 0; return G; };
+const spiel = (held = 'bram') => { const G = createGame(held, {}, 5, { art: 'level', nr: 0 }); for (const s of G.spieler) { s.startkarten = 0; s.p.schutz = 0; } Object.assign(G, { sternTakt: 1e9, altarTakt: 1e9, ereignisTakt: 1e9, naechsterElite: 1e9 }); G.schwer.zahl = 0; G.gegner.length = 0; G.aderTakt = 1e9; return G; };
 const laufe = (G, sek, tu) => { for (let t = 0; t < sek && !G.ergebnis; t += DT) { update(G, DT, G.spieler.map(() => STILL)); tu?.(G.ev); G.ev.length = 0; } };
 
 test('Sternschnuppen: alle vier Kräfte kommen dran, liegen gebliebene verglühen', () => {
@@ -67,7 +68,7 @@ test('Kraft, Eigenschaft und Sternschnuppe kommen beim Mitspieler an; falsche Nu
 });
 
 test('Erfolge: Symbole gibt es, gezählt und belohnt wird genau einmal', () => {
-  const da = { faehigkeit: FAEHIGKEITEN, passiv: PASSIVE, relikt: RELIKTE, begleiter: { 'glutfuchs.3': 1 }, ei: { '': 1 } }; assert.equal(new Set(ERFOLGE.map((e) => e.id)).size, ERFOLGE.length);
+  const da = { faehigkeit: FAEHIGKEITEN, passiv: PASSIVE, relikt: RELIKTE, begleiter: { 'glutfuchs.3': 1 }, ei: { '': 1 }, waffe: Object.fromEntries(Object.entries(WAFFEN).flatMap(([h, l]) => l.map((_, i) => [`${h}.${i}`, 1]))) }; assert.equal(new Set(ERFOLGE.map((e) => e.id)).size, ERFOLGE.length);
   for (const e of ERFOLGE) { assert.ok(da[e.symbol[0]][e.symbol[1]], e.id); assert.ok(Number.isFinite(e.wert(pruefe(null))), e.id); assert.ok(e.wert(pruefe(null)) < e.ziel, e.id); }
   const stand = pruefe(null), T = new Taten(stand), G = spiel(); G.kills = 600; G.ev = [{ t: 'kraft', nr: 0, art: 2 }, { t: 'tod', elite: true }, { t: 'tod' }, { t: 'erfuellt' }, { t: 'bossTot' }]; T.zaehle(G); G.ev = []; T.zaehle(G);
   assert.deepEqual([stand.taten.kills, stand.taten.sterne, stand.taten.kraefte, stand.taten.alphas, stand.taten.auftraege, stand.taten.fuersten], [600, 1, 2, 1, 1, 1]); assert.equal(T.vergib().length, 0);

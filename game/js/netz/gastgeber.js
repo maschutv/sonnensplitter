@@ -75,7 +75,7 @@ export class Gastgeber {
     else if (o.t === 'held') { if (this.zustand === 'raum') { Object.assign(e, { held: o.held, gekauft: o.gekauft }); this.meldeRaum(); } }
     else if (o.t === 'geladen') { if (this.zustand === 'laedt' && o.lauf === this.laufNr && o.abschnitt === this.G.abschnitt) { e.geladen = true; this.pruefeGeladen(); } }
     else if (o.t === 'pause') { if (o.an) this.pause(nr); else if (this.pauseVon === nr) this.pause(null); }
-    else if (this.zustand === 'spiel' || this.zustand === 'pause') { if (o.t === 'karte') this.austeilung.nimm(s, o.i, o.hand); else if (o.t === 'mische') this.austeilung.mische(s, o.hand); else if (o.t === 'auslosen') this.austeilung.auslosen(s, o.hand); }
+    else if (this.zustand === 'spiel' || this.zustand === 'pause') { if (o.t === 'karte') this.austeilung.nimm(s, o.i, o.hand); else if (o.t === 'mische') this.austeilung.mische(s, o.hand); else if (o.t === 'merke') this.austeilung.merke(s, o.i, o.hand); else if (o.t === 'verbanne') this.austeilung.verbanne(s, o.i, o.hand); else if (o.t === 'auslosen') this.austeilung.auslosen(s, o.hand); }
   }
 
   eingabe(e, bytes) {
@@ -154,7 +154,7 @@ export class Gastgeber {
     return new Austeilung(this.G, {
       zeige: (s, hand) => {
         const rest = Math.max(this.fristen.get(s.nr) ?? WAHL_S + hand.startkarten * JE_STARTKARTE_S, KARTE_S); this.fristen.set(s.nr, rest);
-        if (s.nr === 0) this.tu.wahl(s, { ...hand, rest }); else this.sitze[s.nr].leitung.sende({ t: 'hand', hand: hand.id, art: hand.art, angebote: hand.angebote, startkarten: hand.startkarten, stufe: Math.max(0, hand.stufe), neuMischen: hand.neuMischen, rest });
+        if (s.nr === 0) this.tu.wahl(s, { ...hand, rest }); else this.sitze[s.nr].leitung.sende({ t: 'hand', hand: hand.id, art: hand.art, angebote: hand.angebote, startkarten: hand.startkarten, stufe: Math.max(0, hand.stufe), neuMischen: hand.neuMischen, merken: hand.merken, verbannen: hand.verbannen, gemerkt: hand.gemerkt, rest });
       },
       genommen: (s) => { this.anAlle({ t: 'ausbau', nr: s.nr, faehigkeiten: s.faehigkeiten, wege: s.wege, passive: s.passive, evo: s.evo, bund: s.bund, relikte: s.relikte }); if (s.nr === 0) this.tu.ausbau(); },
       fertig: (s) => { this.fristen.delete(s.nr); kehreZurueck(this.G, s); if (s.nr === 0) this.tu.wahlFertig(); else this.sitze[s.nr].leitung.sende({ t: 'fertig' }); },
@@ -181,9 +181,9 @@ export class Gastgeber {
     this.anAlle({ t: 'pause', von: nr }); this.tu.pause(nr);
   }
   beende(sieg, abgebrochen = false) {
-    if (this.zustand === 'ende' || !this.G) return; const { G } = this; this.zustand = 'ende'; this.fristen.clear(); if (abgebrochen) G.ergebnis = 'gefallen';
+    if (this.zustand === 'ende' || !this.G) return; const { G } = this; this.zustand = 'ende'; this.fristen.clear(); sieg ||= G.siegZeit !== null; if (abgebrochen) G.ergebnis = sieg ? 'sieg' : 'gefallen';
     if (abgebrochen) this.sende(1); // letzter Stand, damit die Bilanz der Gäste stimmt
-    this.anAlle({ t: 'ende', sieg, abgebrochen, quellen: G.quellen, schaden: G.spieler.map((s) => s.schaden), rausch: G.rausch.best, stufe: G.p.stufe }); this.tu.ende(sieg, abgebrochen);
+    this.anAlle({ t: 'ende', sieg, abgebrochen, quellen: G.quellen, schaden: G.spieler.map((s) => s.schaden), rausch: G.rausch.best, stufe: G.p.stufe, siegZeit: G.siegZeit }); this.tu.ende(sieg, abgebrochen);
   }
   zumRaum() { this.sitze = this.sitze.filter((s) => !s.weg); this.zustand = 'raum'; this.G = null; this.anAlle({ t: 'zumRaum' }); this.meldeRaum(); }
   schliesse() { clearTimeout(this.ladeUhr); this.anAlle({ t: 'tschuess' }); this.verwirf(); const l = this.sitze.map((s) => s.leitung).filter(Boolean); this.sitze.forEach((s) => { s.weg = true; }); setTimeout(() => l.forEach((q) => q.ende()), 200); }

@@ -9,6 +9,7 @@ export const MODI = [
   { id: 'endlos', name: 'Endlose Nacht', text: 'Welle um Welle, ohne Ende. Jede fünfte bringt einen Nachtfürsten. Wie weit kommst du?' },
   { id: 'wacht', name: 'Sonnenwacht', text: 'Beschütze den Sonnenkristall zehn Wellen lang. Fällt er, ist es vorbei.' },
   { id: 'jagd', name: 'Fürstenjagd', text: 'Nur die drei Nachtfürsten, stärker als sonst und gegen die Uhr. Jeder erbt Angriffe der schon Gefallenen.' },
+  { id: 'titan', name: 'Titanenjagd', text: 'Wähle deine Beute, wecke sie mit Prüfungen und erlege drei Titanen. Jeder bringt einen anderen Lohn.' },
   { id: 'tag', name: 'Tagesprobe', text: 'Jeden Tag ein anderer Ort mit zwei Sonderregeln. Morgen ist die Chance vorbei.' },
 ];
 

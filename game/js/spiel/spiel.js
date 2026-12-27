@@ -22,7 +22,8 @@ import { rufeBoss, bewegeBoss } from './bosse.js';
 import { ablauf, neueHaerte, himmel } from './modi.js';
 import { bewegeBegleiter, stelleBegleiter } from './begleiter.js';
 import { als, lebende, naechsteFigur, neuerSpieler, verbindeSpieler, halteZusammen, berechneMitte, MAX_SPIELER } from './spieler.js';
-import { bewegeSchuesse, bewegeFeindschuesse, bewegeZonen, bewegeWarnungen, heile, flaeche, emit, wucht, legeTruhe, freierPlatz } from './kampf.js';
+import { bewegeSchuesse, bewegeFeindschuesse, bewegeZonen, bewegeWarnungen, heile, flaeche, emit, wucht, legeTruhe, freierPlatz, stelle, streueErz, verliere } from './kampf.js';
+import { oeffneRiss, schrittZugabe } from './zugabe.js';
 
 const MAX_DT = 1 / 30;
 const ALTAR_LADEN = 7;
@@ -31,12 +32,12 @@ const ALTAR_LADEN = 7;
  * Neuer Lauf. helden: eine Kennung oder eine Liste (ein Eintrag je Spieler).
  * modus: { art: 'level', nr } | { art: 'reise' | 'jagd' } | { art: 'endlos' | 'wacht', welt } | tagesprobe(datum)
  *   dazu bei allen außer der Tagesprobe `pakte`: gewählte Nachtpakte, eine Liste aus daten/pakte.js
- * gekauft: Käufe im Sonnenschrein, eine Liste mit einem Eintrag je Held (oder ein Eintrag für alle)
+ * gekauft: Käufe im Sonnenschrein samt Waffe { …, waffe, schaerfe }, eine Liste mit einem Eintrag je Held (oder ein Eintrag für alle)
  * online: { spieler: [{ name, gekauft }] } = jeder an seinem eigenen Bildschirm; freies Laufen, keine Zeitlupe.
  */
 export function createGame(helden, gekauft = {}, seed = (Math.random() * 1e9) | 0, modus = { art: 'reise' }, online = null) {
   const G = {
-    modus, gekauft, frei: !!online, seed: modus.seed ?? seed, spieler: [], ich: null, zeit: 0, kills: 0, schaden: 0, erlitten: 0, quellen: {}, staub: 0, xp: 0, ergebnis: null, rausch: { n: 0, t: 0, best: 0 },
+    modus, gekauft, frei: !!online, seed: modus.seed ?? seed, spieler: [], ich: null, zeit: 0, kills: 0, schaden: 0, erlitten: 0, quellen: {}, staub: 0, erz: 0, xp: 0, ergebnis: null, rausch: { n: 0, t: 0, best: 0 },
     stop: 0, zeitlupe: 0, shake: 0, ev: [], gitter: new Gitter(), abschnitt: 0, weltIdx: 0, welle: 0, stein: null, pakt: paktwirkung(modus.pakte),
   };
   verbindeSpieler(G);
@@ -50,16 +51,25 @@ function betreteAbschnitt(G, i) {
   const A = ablauf(G);
   G.abschnitt = i; G.weltIdx = A.welt(G, i); G.welt = WELTEN[G.weltIdx];
   G.T = baueGelaende(G.welt, G.seed + i * 7919);
-  Object.assign(G, { gegner: [], schuesse: [], feindschuesse: [], zonen: [], warnungen: [], beute: [], minen: [], zeitplan: [], boss: null, bossTot: false, portal: null, siegIn: 0, stageZeit: 0, spawnTakt: 0, ereignisTakt: 6, naechsterElite: 55, altar: null, altarNr: 0, auftrag: null, ereignisNr: 0, altarTakt: 24, sternTakt: ERSTER_STERN, hagelTakt: 6, zeitlupe: 0 });
+  Object.assign(G, { gegner: [], schuesse: [], feindschuesse: [], zonen: [], warnungen: [], beute: [], minen: [], zeitplan: [], boss: null, bossTot: false, portal: null, riss: null, zugabe: null, siegZeit: null, jagd: null, adern: [], aderTakt: ADER_S, siegIn: 0, stageZeit: 0, spawnTakt: 0, ereignisTakt: 6, naechsterElite: 55, altar: null, altarNr: 0, auftrag: null, ereignisNr: 0, altarTakt: 24, sternTakt: ERSTER_STERN, hagelTakt: 6, zeitlupe: 0 });
   neueHaerte(G);
   G.spieler.forEach((s, k) => {
     raeumeAuf(s);
     Object.assign(s.p, { x: (k - (G.spieler.length - 1) / 2) * 1.8, y: 0, vx: 0, vy: 0, mx: 0, my: 0, roll: 0, sprung: null, angriff: null, schutz: 2, hoch: 0, rAktiv: 0 });
     stelleBegleiter(s);
   });
-  A.betrete?.(G);
-  berechneMitte(G); G.gitter.rebuild([]);
+  berechneMitte(G); A.betrete?.(G);
+  if (A.adern) for (const weit of ADERN) neueAder(G, weit);
+  G.gitter.rebuild([]);
   emit(G, 'welt', { kopf: A.kopf(G), name: G.welt.name, text: ortstext(G) });
+}
+
+// ------------------------------------------------------------------ Erzadern
+const ADERN = [18, 32], ADER_S = 95; // so weit entfernt stehen die ersten; danach wächst ab und zu eine nach
+function neueAder(G, weit) { const p = stelle(G, G.mitte, weit, 1.2); neuerGegner(G, 'erzader', p.x, p.y); }
+function erzadern(G, dt) {
+  G.adern = G.gegner.filter((e) => e.typ === 'erzader');
+  if (!ablauf(G).adern || G.boss || G.bossTot || (G.aderTakt -= dt) > 0) return; G.aderTakt = ADER_S; if (G.adern.length < 3) neueAder(G, G.stein ? 11 : rnd(18, 26));
 }
 
 function ortstext({ modus, welt }) {
@@ -109,7 +119,7 @@ function schritt(G, dt, eingaben) {
   }
   halteZusammen(G);
   if (G.spieler.length > 1) rette(G, dt);
-  A.schritt?.(G, dt); himmel(G, dt);
+  if (!G.zugabe) A.schritt?.(G, dt); schrittZugabe(G, dt); himmel(G, dt); erzadern(G, dt);
   wellen(G, dt);
   if (istBossZeit(G)) rufeBoss(G);
   bewegeGegner(G, dt);
@@ -158,22 +168,24 @@ function belebe(G, s, anteil) {
 }
 
 function bossBesiegt(G) {
-  const b = G.boss;
+  const b = G.boss, A = ablauf(G);
   G.boss = null; G.bossTot = true;
   G.zeitlupe = 1.6; wucht(G, 0.22, 1);
   // Mit dem Fürsten vergeht sein Gefolge
-  for (const e of G.gegner) if (!e.dead) { e.dead = true; emit(G, 'tod', { typ: e.typ, x: e.x, y: e.y, h: 0, vx: (e.x - b.x) * 0.8, vy: (e.y - b.y) * 0.8, r: e.r, s: e.s, face: e.face, farbe: e.farbe, zeit: e.clipT, clip: e.clip }); }
+  for (const e of G.gegner) if (!e.dead && e.typ !== 'erzader') { e.dead = true; emit(G, 'tod', { typ: e.typ, x: e.x, y: e.y, h: 0, vx: (e.x - b.x) * 0.8, vy: (e.y - b.y) * 0.8, r: e.r, s: e.s, face: e.face, farbe: e.farbe, zeit: e.clipT, clip: e.clip }); }
   G.feindschuesse = []; G.warnungen = []; G.zonen = G.zonen.filter((z) => !z.feind);
   for (let i = 0; i < 26; i++) { const a = rnd(0, TAU), v = rnd(4, 13); G.beute.push({ art: i % 3 ? 'xp' : 'muenze', wert: i % 3 ? 5 + G.weltIdx * 5 : 3, x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0 }); }
   for (const s of G.spieler) belebe(G, s, 0.5);
   legeTruhe(G, b.x, b.y + 1.5);
   G.beute.push({ art: 'herz', x: b.x + 1.5, y: b.y, vx: 0, vy: 0, t: 0 });
   G.sog = 4;
-  const tor = ablauf(G).bossTot(G);
+  streueErz(G, b.x, b.y, 4);
+  const tor = !G.zugabe && A.bossTot(G, b); if (G.zugabe) G.bossTot = false;
   emit(G, 'bossTot', { x: b.x, y: b.y, farbe: b.farbe, name: b.name, tor });
   if (!tor) return;
   const l = Math.max(1, Math.hypot(b.x, b.y - 3) / 54), platz = freierPlatz(G, b.x / l, (b.y - 3) / l, 1.6);
   G.portal = { x: platz.x, y: platz.y, t: 0 };
+  if (G.abschnitt >= A.abschnitte - 1) { G.siegZeit = G.zeit; if (A.zugabe) oeffneRiss(G); }
 }
 
 // ------------------------------------------------------------------ Aufträge und Sonnenaltäre im Wechsel
@@ -236,6 +248,7 @@ function nimm(G, b) {
   } else if (b.art === 'herz') heile(G, G.stats.hp * 0.3);
   else if (b.art === 'magnet') { G.sog = 1.2; emit(G, 'sog', { x: p.x, y: p.y }); }
   else if (b.art === 'muenze') { G.staub += b.wert; emit(G, 'muenze', {}); }
+  else if (b.art === 'erz') { G.erz += b.wert; emit(G, 'erz', { x: p.x, y: p.y }); }
   else if (b.art === 'stern') gibKraft(G, b.wert);
   else if (b.art === 'truhe') { segen(G); emit(G, 'truhe', { x: b.x, y: b.y }); }
 }
@@ -245,7 +258,7 @@ export function verlasse(G, s) {
   Object.assign(s, { weg: true, waehlt: false, eiOffen: 0, reliktOffen: 0, stufenOffen: 0, segenOffen: 0, startkarten: 0 });
   Object.assign(s.p, { hp: 0, unten: false, rettung: 0, rAktiv: 0, sprung: null, roll: 0, angriff: null });
   raeumeAuf(s);
-  if (G.spieler.every((q) => q.p.hp <= 0)) G.ergebnis ??= 'gefallen';
+  if (G.spieler.every((q) => q.p.hp <= 0)) verliere(G);
 }
 
 /** Nur für Entwicklung und Tests: den ganzen Baum des Helden auf eine Stufe setzen. */

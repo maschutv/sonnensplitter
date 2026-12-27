@@ -77,7 +77,7 @@ export class Buehne {
 
   lichtblitz(x, y, z, farbe, kraft, zeit = 0.28, weite = 12) {
     const l = this.blitze.reduce((a, b) => (a.userData.t / a.userData.zeit > b.userData.t / b.userData.zeit ? a : b));
-    l.position.set(x, y, z); l.color.setRGB(...farbe); l.distance = weite; l.userData = { t: 0, zeit, kraft };
+    l.position.set(x, y, z); l.color.setRGB(...farbe); l.distance = weite; l.userData = { t: 0, zeit, kraft: kraft * (this.blitzkraft ?? 1) };
   }
 
   /** Kamera folgt dem Helden weich, schaut etwas in Laufrichtung voraus. */
@@ -105,7 +105,7 @@ export class Buehne {
     this.sonne.position.set(this.ziel.x - 21, 25, this.ziel.z + 6); this.sonne.target.position.set(this.ziel.x, 0, this.ziel.z);
     for (const l of this.blitze) { const u = l.userData; u.t += dt; l.intensity = u.t < u.zeit ? u.kraft * (1 - u.t / u.zeit) ** 2 : 0; }
     this.schaden = Math.max(0, this.schaden - dt * 2.4); this.weiss = Math.max(0, this.weiss - dt * 3); this.stoss = Math.max(0, this.stoss - dt * 3.2);
-    const u = this.abschluss.uniforms; u.uZeit.value = t; u.uSchaden.value = this.schaden; u.uBlitz.value = this.weiss; u.uStoss.value = this.stoss; u.uDunkel.value = this.dunkel;
+    const u = this.abschluss.uniforms; u.uZeit.value = t; u.uSchaden.value = this.schaden; u.uBlitz.value = this.weiss * (this.blitzkraft ?? 1); u.uStoss.value = this.stoss; u.uDunkel.value = this.dunkel;
     this.r.info.reset(); this.komponist.render(dt);
   }
 

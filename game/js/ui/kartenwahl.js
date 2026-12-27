@@ -6,6 +6,7 @@ import { RELIKTE } from '../daten/relikte.js';
 import { BUENDE, BUND_AB, buendeVon } from '../daten/buende.js';
 import { BEGLEITER, nummerVon } from '../daten/begleiter.js';
 import { SPIELERFARBEN } from '../grafik/darstellung.js';
+import { merkbar, verbannbar } from '../spiel/aufstieg.js';
 import { beschrifte, beschrifteWeg, beschrifteEvo, beschrifteBund } from './beschriftung.js';
 import { setzeSymbol, neu, punkte } from './symbole.js';
 
@@ -26,16 +27,24 @@ export class Kartenwahl {
 
   hand(nr) { return this.haende.find((h) => h.s.nr === nr); }
 
-  /** hand: siehe spiel/austeilung.js; tu: { nimm(nummer), mische(), auslosen() } */
-  zeige(s, { art, angebote, stufe, startkarten: uebrig, neuMischen, rest }, tu) {
-    const h = this.hand(s.nr), koop = this.haende.length > 1;
-    Object.assign(h, { angebote, tu, i: 0, seit: performance.now() });
+  /** hand: siehe spiel/austeilung.js; tu: { nimm(nummer), mische(), merke(nummer), verbanne(nummer), auslosen() } */
+  zeige(s, hand, tu) {
+    const { id, art, angebote, stufe, startkarten: uebrig, neuMischen, rest, merken = 0, verbannen = 0, gemerkt = null } = hand, h = this.hand(s.nr), koop = this.haende.length > 1, dieselbe = !!h.angebote && h.id === id; // nach Merken oder Verbannen liegt dieselbe Hand noch einmal da
+    Object.assign(h, { id, hand, angebote, tu }, dieselbe ? { i: Math.min(h.i, angebote.length - 1) } : { i: 0, seit: performance.now() }); h.el.classList.toggle('ruhig', dieselbe);
     const kopf = neu('header'), titel = TITEL[art] ?? `Stufe ${stufe}`;
     const text = art === 'ei' ? (koop ? 'Wähle deinen Begleiter.' : 'Wähle deinen Begleiter. Mit jedem besiegten Gegner wächst er.') : art === 'relikt' ? (koop ? 'Wähle ein Relikt.' : 'Wähle ein Relikt. Es wirkt den ganzen Lauf.') : art === 'segen' ? 'Ein Geschenk des Lichts.' : art === 'start' ? (uebrig ? `Noch ${uebrig + 1} Karten vor dem Aufbruch.` : 'Die letzte Karte vor dem Aufbruch.') : koop ? '' : 'Wähle eine Karte mit Klick oder 1, 2, 3.';
     kopf.append(neu('h2', '', koop ? `${s.name}: ${titel}` : titel)); if (text) kopf.append(neu('p', '', text));
-    const karten = neu('div', 'karten'); karten.append(...angebote.map((a, i) => { const k = karte(s, a); k.onclick = () => tu.nimm(i); return k; }));
+    const karten = neu('div', 'karten'); karten.append(...angebote.map((a, i) => {
+      const platz = neu('div', i === gemerkt ? 'kartenplatz gemerkt' : 'kartenplatz'), k = karte(s, a); k.onclick = () => tu.nimm(i); platz.onmouseenter = () => { h.i = i; this.markiere(h); }; platz.append(k);
+      if (merkbar(a)) {
+        const leiste = neu('div', 'nadel'), m = neu('button', '', i === gemerkt ? 'Gemerkt' : 'Merken'), v = neu('button', '', 'Verbannen'); m.disabled = !merken; v.disabled = !verbannen || !verbannbar(a) || angebote.length < 2;
+        m.title = 'Diese Karte kommt in der nächsten Hand wieder.'; v.title = 'Diese Karte kommt im ganzen Lauf nicht mehr.'; m.setAttribute('aria-pressed', i === gemerkt); m.onclick = () => tu.merke(i); v.onclick = () => tu.verbanne(i); leiste.append(m, v); platz.append(leiste);
+      }
+      return platz;
+    }));
     const fuss = neu('nav', 'fuss'), mische = neu('button', 'neu', `Neu mischen (${neuMischen})`); mische.disabled = neuMischen <= 0; mische.hidden = art === 'ei'; mische.onclick = tu.mische; fuss.append(mische);
     if (art === 'start' && uebrig) { const los = neu('button', '', 'Rest auslosen'); los.onclick = tu.auslosen; fuss.append(los); }
+    if (angebote.some(merkbar)) fuss.append(neu('span', 'vorrat', koop ? `Merken ${merken}×, Verbannen ${verbannen}×` : `Merken (F) noch ${merken}×, Verbannen (X) noch ${verbannen}×`));
     if (rest !== undefined) { h.uhr = neu('span', 'frist'); h.bis = performance.now() + rest * 1000; fuss.append(h.uhr); }
     h.el.classList.remove('fertig'); h.el.replaceChildren(kopf, karten, fuss); this.markiere(h);
   }
@@ -50,6 +59,8 @@ export class Kartenwahl {
   markiere(h) { const n = h.angebote?.length ?? 0; [...h.el.querySelectorAll('.karte')].forEach((k, i) => k.classList.toggle('an', i === h.i && n > 0)); }
   richtung(nr, dx) { const h = this.hand(nr); if (!h?.angebote || !dx) return; h.i = (h.i + dx + h.angebote.length) % h.angebote.length; this.markiere(h); }
   waehle(nr, i = this.hand(nr)?.i) { const h = this.hand(nr); if (h?.angebote?.[i] && performance.now() - h.seit > SPERRE) h.tu.nimm(i); }
+  merke(nr) { const h = this.hand(nr), a = h?.angebote?.[h.i]; if (a && merkbar(a)) h.tu.merke(h.i); }
+  verbanne(nr) { const h = this.hand(nr), a = h?.angebote?.[h.i]; if (a && verbannbar(a)) h.tu.verbanne(h.i); }
   mische(nr) { const h = this.hand(nr); if (h?.angebote) h.tu.mische(); }
 }
 

@@ -7,6 +7,7 @@ import { Gastgeber } from './netz/gastgeber.js';
 import { Gast } from './netz/gast.js';
 import { Leitung } from './netz/leitung.js';
 import { Raumansicht } from './ui/raum.js';
+import { ausruestung, trage } from './core/speicher.js';
 
 const GRUND = {
   verloren: 'Die Verbindung ist abgebrochen.', regel: 'Die Verbindung wurde beendet, weil unverständliche Daten ankamen.', zu: 'Der Gastgeber hat die Gruppe geschlossen.',
@@ -19,14 +20,14 @@ export class Online {
     this.spiel = spiel; this.runde = null; const { stand, schirme } = spiel;
     this.ansicht = new Raumansicht(stand, {
       sichere: () => spiel.sichere(), gruende: () => this.gruende(), tritt: (code) => this.tritt(code), verlasse: () => this.verlasse(), ladeEin: () => this.ladeEin(), bestaetige: (a) => this.bestaetige(a),
-      held: (id) => { stand.held = id; spiel.sichere(); this.runde.waehleHeld(id, { ...stand.schrein[id].gekauft }); spiel.klang.menue('klick'); }, modi: () => schirme.oeffne('modi'), starte: () => this.runde.starte(),
+      held: (id) => { stand.held = id; spiel.sichere(); this.runde.waehleHeld(id, ausruestung(stand, id)); spiel.klang.menue('klick'); }, waffe: (nr) => { if (!trage(stand, stand.held, nr)) return; spiel.sichere(); this.runde.waehleHeld(stand.held, ausruestung(stand, stand.held)); this.zeigeRaum(); spiel.klang.menue('klick'); }, modi: () => schirme.oeffne('modi'), starte: () => this.runde.starte(),
     });
     addEventListener('pagehide', () => this.runde?.schliesse());
   }
 
   get gastgeber() { return this.runde instanceof Gastgeber; }
   get laeuft() { return !!this.runde?.G; }
-  get ich() { const { stand } = this.spiel; return { name: stand.name || 'Namenlos', held: stand.held, gekauft: { ...stand.schrein[stand.held].gekauft } }; }
+  get ich() { const { stand } = this.spiel; return { name: stand.name || 'Namenlos', held: stand.held, gekauft: ausruestung(stand, stand.held) }; }
 
   // ---------------------------------------------------------------- Zusammenfinden
   async gruende() {
@@ -83,7 +84,7 @@ export class Online {
       wahl: (s, karten) => {
         hand = true; anfang ||= karten.art === 'start'; stelle(); const r = this.runde, gast = !this.gastgeber;
         const klang = () => spiel.klang.menue('wahl');
-        schirme.wahl.zeige(s, karten, gast ? { nimm: (i) => { klang(); r.karte(karten, i); }, mische: () => r.mische(karten), auslosen: () => { klang(); r.auslosen(karten); } } : { nimm: (i) => { klang(); r.austeilung?.nimm(s, i, karten.id); }, mische: () => r.austeilung?.mische(s, karten.id), auslosen: () => { klang(); r.austeilung?.auslosen(s, karten.id); } });
+        schirme.wahl.zeige(s, karten, gast ? { nimm: (i) => { klang(); r.karte(karten, i); }, mische: () => r.mische(karten), merke: (i) => r.merke(karten, i), verbanne: (i) => r.verbanne(karten, i), auslosen: () => { klang(); r.auslosen(karten); } } : { nimm: (i) => { klang(); r.austeilung?.nimm(s, i, karten.id); }, mische: () => r.austeilung?.mische(s, karten.id), merke: (i) => r.austeilung?.merke(s, i, karten.id), verbanne: (i) => r.austeilung?.verbanne(s, i, karten.id), auslosen: () => { klang(); r.austeilung?.auslosen(s, karten.id); } });
       },
       wahlFertig: () => { hand = false; if (steht) schirme.wahl.fertig(this.runde.G.ich); stelle(); },
       wartet: (nrn, still) => { const { G } = this.runde; steht = still; stelle(); if (da === 'wahl') schirme.wahl.wartet(nrn.filter((n) => n !== G.ich.nr).map((n) => G.spieler[n].name)); },

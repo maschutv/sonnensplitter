@@ -17,9 +17,10 @@
   <div id="ausbau"><div id="faehigkeiten"></div><div id="passive"></div><div id="relikte"></div><div id="tier" hidden><div class="symbol"></div><div class="balken"><i class="voll"></i></div></div></div>
   <div id="mitte-oben"><div id="uhr">0:00</div><div id="weltname"></div>
     <div id="boss" hidden><b></b><span></span><div class="balken"><i class="nach"></i><i class="voll"></i></div></div>
+    <div id="jagd" hidden><b></b><span></span><div class="balken"><i class="voll"></i></div></div>
     <div id="kristall" hidden><span>Sonnenkristall</span><div class="balken"><i class="nach"></i><i class="voll"></i></div></div></div>
   <div id="rechts-oben"><canvas id="karte" width="170" height="170"></canvas></div>
-  <div id="zaehler"><p><b id="kills">0</b> besiegt</p><p><b id="staub">0</b> Sonnenstaub</p></div>
+  <div id="zaehler"><p><b id="kills">0</b> besiegt</p><p><b id="staub">0</b> Sonnenstaub</p><p id="erzzeile" hidden><b id="erz">0</b> Sternerz</p></div>
   <div id="auftrag" hidden><b></b><em></em><span></span><div class="balken"><i class="voll"></i></div></div>
   <div id="rausch" hidden><b></b><span>Rausch</span></div>
   <div id="ansage"></div>
@@ -53,7 +54,7 @@
 </section>
 
 <section id="helden" class="schirm">
-  <div class="heldentafel"><p class="rolle"></p><h2></h2><p class="text"></p><div class="sterne"></div><ul class="koennen"></ul></div>
+  <div class="heldentafel"><p class="rolle"></p><h2></h2><p class="text"></p><div class="sterne"></div><ul class="koennen"></ul><div class="waffenwahl"></div></div>
   <div class="team"></div>
   <div class="heldenreihe"></div>
   <nav class="fuss"><button data-zu="modi">Zurück</button><button data-zu="baum">Fertigkeitenbaum</button><button id="los" class="haupt">Aufbrechen</button><span class="wohin"></span></nav>
@@ -76,7 +77,7 @@
   <header><h2>Eure Gruppe</h2></header>
   <div class="sitze"></div>
   <div class="raumteile">
-    <div class="deinheld"><h3>Dein Held</h3><div class="heldenwahl"></div></div>
+    <div class="deinheld"><h3>Dein Held</h3><div class="heldenwahl"></div><div class="waffenwahl"></div></div>
     <div class="einladen"><button id="einladen">Mitspieler einladen</button>
       <div class="schritte" hidden>
         <div><p><b>1.</b> Schick diesen Code an deinen Mitspieler.</p><textarea id="code" rows="4" readonly spellcheck="false" aria-label="Einladungscode"></textarea><button id="code-kopieren" class="haupt">Kopieren</button></div>
@@ -92,6 +93,7 @@
 <section id="werkstatt" class="schirm dunkel">
   <header><h2>Sonnenschrein</h2><p></p></header>
   <div class="reiter"></div>
+  <div class="waffenregal"></div>
   <div class="regal"></div>
   <nav class="fuss"><button data-zu="titel">Zurück</button></nav>
 </section>
@@ -118,13 +120,14 @@
     <dt><kbd>Q</kbd></dt><dd>Fähigkeit deines Helden, zielt auf den Mauszeiger. Bram springt in Laufrichtung.</dd>
     <dt><kbd>R</kbd></dt><dd>Große Fähigkeit, sobald die Leiste voll ist. Kills laden sie auf.</dd>
     <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt><dd>Karte wählen. Jeder Held hat seinen eigenen Fertigkeitenbaum.</dd>
+    <dt><kbd>F</kbd><kbd>X</kbd></dt><dd>Karte merken: Sie kommt in der nächsten Hand wieder. Karte verbannen: Sie kommt nie mehr. Je dreimal im Lauf.</dd>
     <dt><kbd>Esc</kbd></dt><dd>Pause.</dd>
-    <dt><kbd>Gamepad</kbd></dt><dd>Linker Stick läuft, rechter zielt. A rollt, X ist Q, Y ist R, Start ist Pause.</dd>
+    <dt><kbd>Gamepad</kbd></dt><dd>Linker Stick läuft, rechter zielt. A rollt, X ist Q, Y ist R, LB merkt und RB verbannt eine Karte, Start ist Pause.</dd>
     <dt><kbd>Zu zweit</kbd></dt><dd>An einer Tastatur: Pfeiltasten laufen, Umschalt rechts rollt, Punkt ist Q, Minus ist R.</dd>
     <dt><kbd>Online</kbd></dt><dd>Jeder läuft frei. Wer Karten wählt, ist geschützt, die anderen spielen weiter. Der Pfeil am Rand zeigt zu Gefallenen, Esc hält für alle an.</dd>
     <dt><kbd>F11</kbd></dt><dd>Vollbild an und aus, auch mit Alt + Eingabe.</dd>
   </dl>
-  <p class="rat">Rote Flächen am Boden kündigen Angriffe an. Goldene Säulen sind Sonnenaltäre: Halte dort sieben Sekunden aus und du bekommst eine zusätzliche Karte. Dazwischen warten Aufträge: beschützen, niederreißen, geleiten, jagen. Der Lohn ist ein Relikt, das den ganzen Lauf wirkt. Hol dir Sternschnuppen, bevor sie verglühen: Sie geben dir kurz eine Sternenkraft.</p>
+  <p class="rat">Rote Flächen am Boden kündigen Angriffe an. Goldene Säulen sind Sonnenaltäre: Halte dort sieben Sekunden aus und du bekommst eine zusätzliche Karte. Dazwischen warten Aufträge: beschützen, niederreißen, geleiten, jagen. Der Lohn ist ein Relikt, das den ganzen Lauf wirkt. Schlag leuchtende Erzadern auf: Mit Sternerz schmiedest du im Sonnenschrein neue Waffen. Hol dir Sternschnuppen, bevor sie verglühen: Sie geben dir kurz eine Sternenkraft.</p>
   <nav class="fuss"><button class="zurueck">Zurück</button></nav>
 </section>
 
@@ -135,6 +138,7 @@
     <label for="o-musik">Musik</label><input id="o-musik" type="range" min="0" max="1" step="0.05">
     <label for="o-klang">Geräusche</label><input id="o-klang" type="range" min="0" max="1" step="0.05">
     <label for="o-guete">Grafik</label><select id="o-guete"><option value="hoch">Hoch</option><option value="mittel">Mittel</option><option value="niedrig">Niedrig (für schwache Rechner)</option></select>
+    <label for="o-effekte">Effekte</label><input id="o-effekte" type="range" min="0" max="1" step="0.05">
     <label for="o-wackeln">Kamera wackelt</label><input id="o-wackeln" type="checkbox">
     <label for="o-zahlen">Schadenszahlen</label><input id="o-zahlen" type="checkbox">
   </div>

@@ -48,7 +48,7 @@ export class Gast {
       case 'wartet': for (const s of G.spieler) s.waehlt = o.nrn.includes(s.nr); if (this.steht && !o.steht) this.spiegel.weiter(); this.steht = o.steht; return this.tu.wartet(o.nrn.filter((n) => n < G.spieler.length), o.steht);
       case 'pause': this.zustand = o.von === null ? 'spiel' : 'pause'; if (o.von === null) this.spiegel.weiter(); return this.tu.pause(o.von);
       case 'verlaesst': { const s = G.spieler[o.nr]; if (!s || o.nr === this.du) return this.verstoss(); s.weg = true; return this.tu.verlassen(s.name); }
-      case 'ende': { this.zustand = 'ende'; const w = this.spiegel.staende.at(-1); if (w) Object.assign(G, { zeit: w.zeit, kills: w.kills, staub: w.staub, welle: w.welle }); G.quellen = o.quellen; G.schaden = o.schaden.reduce((a, b) => a + b, 0); G.spieler.forEach((s, i) => { s.schaden = o.schaden[i] ?? 0; }); G.rausch.best = o.rausch; return this.tu.ende(o.sieg, o.abgebrochen); }
+      case 'ende': { this.zustand = 'ende'; const w = this.spiegel.staende.at(-1); if (w) Object.assign(G, { zeit: w.zeit, kills: w.kills, staub: w.staub, erz: w.erz, welle: w.welle, zugabe: w.zugabe }); G.siegZeit = o.siegZeit; G.quellen = o.quellen; G.schaden = o.schaden.reduce((a, b) => a + b, 0); G.spieler.forEach((s, i) => { s.schaden = o.schaden[i] ?? 0; }); G.rausch.best = o.rausch; return this.tu.ende(o.sieg, o.abgebrochen); }
       case 'zumRaum': this.zustand = 'raum'; this.spiegel = null; return; // die neue Sitzordnung folgt sofort
       default:
     }
@@ -75,6 +75,8 @@ export class Gast {
   // ---------------------------------------------------------------- Wünsche
   karte(hand, i) { this.leitung.sende({ t: 'karte', hand: hand.id, i }); }
   mische(hand) { this.leitung.sende({ t: 'mische', hand: hand.id }); }
+  merke(hand, i) { this.leitung.sende({ t: 'merke', hand: hand.id, i }); }
+  verbanne(hand, i) { this.leitung.sende({ t: 'verbanne', hand: hand.id, i }); }
   auslosen(hand) { this.leitung.sende({ t: 'auslosen', hand: hand.id }); }
   pause(an) { this.leitung.sende({ t: 'pause', an }); }
 }

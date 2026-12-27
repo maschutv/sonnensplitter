@@ -12,12 +12,13 @@ function feld(art, id) {
   if (art === 'relikt') return ['relikte', R.indexOf(id)];
   if (art === 'begleiter') { const [tier, stufe = 1] = id.split('.'); return ['tiere', (BEGLEITER.findIndex((b) => b?.id === tier) - 1) * 4 + Number(stufe) - 1]; }
   if (art === 'ei') return ['tiere', 3];
+  if (art === 'waffe') { const [held, nr] = id.split('.'); return ['waffen', HELDEN.findIndex((h) => h.id === held) * 3 + Number(nr)]; }
   if (art === 'faehigkeit') { const i = F.indexOf(id); return i < 12 ? ['faehig', i] : ['neu', i - 12]; }
   if (art === 'weg') { const i = W.indexOf(id); return i < 4 ? ['neu', i + 8] : ['wege', i - 4]; }
   return ['helden', HELDEN.findIndex((h) => h.id === id) * 3 + { angriff: 0, q: 1, r: 2 }[art]];
 }
 
-/** Setzt das Symbol auf ein Element. art: 'faehigkeit' | 'passiv' | 'relikt' | 'bund' | 'begleiter' (id „tier.stufe“) | 'ei' | 'weg' (id „held.ast.weg“) | 'angriff' | 'q' | 'r' */
+/** Setzt das Symbol auf ein Element. art: 'faehigkeit' | 'passiv' | 'relikt' | 'bund' | 'begleiter' (id „tier.stufe“) | 'ei' | 'waffe' (id „held.nummer“) | 'weg' (id „held.ast.weg“) | 'angriff' | 'q' | 'r' */
 export function setzeSymbol(el, art, id) {
   if (art === 'bund') { el.className = 'symbol bund'; el.replaceChildren(...BUENDE[id].paar.map((f) => setzeSymbol(neu('div'), 'faehigkeit', f))); return el; }
   const [blatt, i] = feld(art, id);

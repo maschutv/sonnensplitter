@@ -407,6 +407,27 @@ def wurfhammer():
     return m
 
 
+def wurfaxt():
+    """Eine der Zwillingsäxte im Flug, dreht sich flach um ihre Mitte."""
+    m = Modell('wurfaxt')
+    m.tube([(0, 0.5, 0), (0, -0.62, 0)], 0.045, '#7a4a2c', seg=7); m.ball((0, 0.52, 0), 0.07, '#e0a83c', seg=8, rings=6)
+    m.slab((0, -0.42, 0), (0.14, 0.24, 0.16), '#e0a83c')
+    for s in (-1, 1):
+        m.sheet([(0.06, -0.06), (0.24, -0.23), (0.31, -0.3), (0.36, 0), (0.31, 0.3), (0.24, 0.23), (0.06, 0.06)], (0, -0.42, 0), '#a9b4cf', thick=0.08, turn=(-90, 0, 90 - s * 90))
+        m.sheet([(0.31, -0.3), (0.38, -0.22), (0.44, 0), (0.38, 0.22), (0.31, 0.3), (0.35, 0)], (0, -0.42, 0), '#ff8a2e', thick=0.06, turn=(-90, 0, 90 - s * 90), glow=1)
+    return m
+
+
+def stachelkugel():
+    """Kopf von Brams Kettenstern im Flug."""
+    m = Modell('stachelkugel')
+    m.ball((0, 0, 0), 0.3, '#59607a', seg=14, rings=10, top='#a9b4cf')
+    m.lathe([(0.29, 0.05), (0.32, 0.0), (0.29, -0.05)], (0, 0, 0), '#ff8a2e', seg=16, glow=1)
+    for rx, ry in ((0, 0), (180, 0), (90, 0), (-90, 0), (0, 90), (0, -90), (45, 0), (135, 0), (-45, 0), (-135, 0), (0, 45), (0, -45)):
+        m.crystal((0, 0, 0), 0.09, 0.52, '#e0a83c', seg=5, turn=(rx, ry, 0), tip=0.35, base=0.2)
+    return m
+
+
 def feder():
     """Klingenfeder, zeigt nach vorn (-y)."""
     m = Modell('feder')
@@ -441,4 +462,4 @@ def zahnrad():
 ALLE = [leuchtpilz, huette, turmruine, bogen, mauer, laterne, blume,
         baum_tot, basalt, schmiede, lavaschlot, rippen, kristallgruppe, kristallbaum, monolith, tempel, sternwarte, schwebestein,
         bruecke, altar, truhe, edelstein, herz, magnet, muenze, splitter, kugel, sichel, meteor, mine, dorn, irrlicht, waldherz,
-        wurfhammer, feder, turm, zahnrad]
+        wurfhammer, feder, turm, zahnrad, wurfaxt, stachelkugel]

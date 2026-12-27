@@ -3,6 +3,7 @@ import math
 
 from formen import Modell
 from skelett import sin, keys, ease
+from waffen import WAFFEN
 
 # Knochen, die beim Angreifen im Laufen von der Angriffsbewegung gesteuert werden
 OBERKOERPER = ('brust', 'kopf', 'oarmR', 'uarmR', 'oarmL', 'uarmL', 'waffeR', 'waffeL')
@@ -116,6 +117,12 @@ def bewegungen(stil):
     return clips
 
 
+def ruesten(stil, held, waffe):
+    """Bewegungen des Helden mit dieser Waffe; manche Waffen schlagen anders zu."""
+    schlaege = WAFFEN[held][waffe][1]
+    return bewegungen({**stil, 'angriffe': schlaege} if schlaege else stil)
+
+
 # ------------------------------------------------------------------ gemeinsame Körperteile
 def bein(m, x, hueft, r, hose, stiefel, sohle='#1d1714', schaft=0.55):
     for side, sx in (('R', -x), ('L', x)):
@@ -144,7 +151,7 @@ def augen(m, y, z, dx, r, farbe='#1a1220', glanz=True, hoch=1.35, glow=0.0):
 
 
 # ------------------------------------------------------------------ Bram Kohlenfaust: Schmied mit Glut in der Brust
-def bram():
+def bram(waffe=0):
     b = knochen(hueft=0.50, schulter=1.06, kopf=1.20, arm=0.40, oberarm=0.26, beinx=0.18, schweif=(0, 0.2, 0.62), schweif2=(0, 0.26, 0.4))
 
     def angriffe(arme):
@@ -176,7 +183,7 @@ def bram():
     stil = {'armR': ((14, 14, 0), (-85, 0, 0), (-5, 0, -32)), 'handgelenk': 1,  # Hammer aufrecht neben dem Körper, siehe durchdringung.py
             'armL': ((6, -14, 0), (-30, 0, 0), (0, 0, 0)),
             'schritt': 40, 'schwungR': 16, 'schwungL': 30, 'neigung': 13, 'laufzeit': 0.6, 'angriffe': angriffe}
-    m = Modell('bram', b, bewegungen(stil))
+    m = Modell('bram', b, ruesten(stil, 'bram', waffe))
     haut, leder, stahl, messing, bart = '#c98a62', '#5b3a29', '#4a5264', '#c98f3d', '#d2571f'
     bein(m, 0.18, 0.50, 0.125, '#3b3444', leder)
     m.ball((0, 0, 0.55), (0.32, 0.25, 0.20), '#3b3444', box=0.75, bone='huefte')
@@ -219,23 +226,12 @@ def bram():
         m.ball((s * 0.085, -0.222, 1.606), (0.05, 0.02, 0.05), '#ffc45a', seg=10, rings=5, turn=(-20, 0, 0), bone='kopf', glow=0.75)
     # Gürteltuch hinten
     m.sheet([(-0.24, 0.66), (-0.27, 0.3), (-0.05, 0.24), (0.1, 0.3), (0.26, 0.25), (0.24, 0.66)], (0, 0.27, 0), '#7a2f22', thick=0.03, bone='schweif')
-    # Hammer: Stiel zeigt nach vorn, Kopf quer
-    hx, hz = -0.43, 0.54
-    m.tube([(hx, 0.34, hz), (hx, -0.2, hz), (hx, -0.95, hz)], [0.035, 0.032, 0.036], '#6b4a30', seg=8, bone='waffeR')
-    m.ball((hx, 0.38, hz), 0.055, messing, seg=8, rings=6, bone='waffeR')
-    m.slab((hx, -0.98, hz), (0.30, 0.34, 0.62), stahl, taper=1.0, bone='waffeR', top='#76829d')
-    for dz in (-0.31, 0.31):
-        m.slab((hx, -0.98, hz + dz * 1.06), (0.36, 0.40, 0.08), messing, bone='waffeR')
-    for dy in (-0.172, 0.172):
-        m.slab((hx, -0.98 + dy, hz), (0.05, 0.012, 0.46), '#ff7a18', turn=(0, 14, 0), bone='waffeR', glow=1)
-        m.slab((hx, -0.98 + dy, hz + 0.02), (0.2, 0.012, 0.04), '#ff9d35', turn=(0, -20, 0), bone='waffeR', glow=1)
-    for dx in (-0.152, 0.152):
-        m.slab((hx + dx, -0.98, hz), (0.012, 0.05, 0.46), '#ff7a18', turn=(12, 0, 0), bone='waffeR', glow=1)
+    WAFFEN['bram'][waffe][0](m)
     return m
 
 
 # ------------------------------------------------------------------ Liss Windspiel: Klingentänzerin mit Schwalbenmaske
-def liss():
+def liss(waffe=0):
     b = knochen(hueft=0.72, schulter=1.20, kopf=1.32, arm=0.21, oberarm=0.26, beinx=0.10, schweif=(0, 0.13, 1.28), schweif2=(0, 0.42, 1.18))
 
     def angriffe(arme):
@@ -262,7 +258,7 @@ def liss():
 
     stil = {'armR': ((-8, 22, 0), (-42, 0, 0), (10, 0, -10)), 'armL': ((-8, -22, 0), (-42, 0, 0), (10, 0, 10)),
             'schritt': 58, 'schwungR': 34, 'schwungL': 34, 'neigung': 24, 'laufzeit': 0.44, 'wehen': -4, 'angriffe': angriffe}
-    m = Modell('liss', b, bewegungen(stil))
+    m = Modell('liss', b, ruesten(stil, 'liss', waffe))
     stoff, hell, haut, rot_, gold = '#1f6d7c', '#7fd6cf', '#a8705a', '#e2475b', '#e3b356'
     bein(m, 0.10, 0.72, 0.085, '#24314a', '#3b2c46', schaft=0.75)
     m.ball((0, 0, 0.76), (0.165, 0.135, 0.13), '#24314a', box=0.9, bone='huefte')
@@ -291,27 +287,12 @@ def liss():
     m.tube([(0.1, -0.09, 1.31), (0.13, 0.03, 1.32), (0, 0.13, 1.31), (-0.13, 0.03, 1.32), (-0.08, -0.1, 1.29), (0.1, -0.09, 1.3)], 0.055, rot_, seg=8, bone='brust')
     for s in (-1, 1):
         m.tube([(s * 0.04, 0.13, 1.30), (s * 0.09, 0.42, 1.2), (s * 0.13, 0.78, 1.06), (s * 0.15, 1.08, 1.0)], [0.05, 0.075, 0.08, 0.02], rot_, seg=7, flatten=0.3, bones=['schweif', 'schweif2', 'schweif2', 'schweif2'], top='#ff8a7a')
-    # Sichelklingen in beiden Händen
-    for s, side in ((-1, 'R'), (1, 'L')):
-        x, z = s * 0.24, 0.68
-        m.tube([(x, 0.1, z), (x, -0.16, z)], 0.025, '#3b2c46', seg=7, bone='waffe' + side)
-        n = 11
-        bogen = [(0.36 * math.cos(a) * 1.0, 0.36 * math.sin(a)) for a in (math.radians(-70 + 150 * i / (n - 1)) for i in range(n))]
-        innen = [(0.27 * math.cos(a) - 0.045, 0.31 * math.sin(a)) for a in (math.radians(76 - 140 * i / (n - 1)) for i in range(n))]
-        prev = None
-        for i in range(n - 1):                                                                       # Klinge als Streifen, Schneide leuchtet
-            o0, o1, i0, i1 = bogen[i], bogen[i + 1], innen[n - 1 - i], innen[n - 2 - i]
-            mitte0 = tuple((p + q) / 2 for p, q in zip(o0, i0)); mitte1 = tuple((p + q) / 2 for p, q in zip(o1, i1))
-            for q, farbe, g in (((i0, mitte0, mitte1, i1), '#dfe9f2', 0.0), ((mitte0, o0, o1, mitte1), '#6ff7e6', 0.85)):
-                pts = [(x + (0.014 if up else -0.014), -0.02 - p[0], z + p[1]) for up in (0, 1) for p in q]
-                m.add(pts, [(0, 1, 2), (0, 2, 3), (6, 5, 4), (7, 6, 4), (0, 4, 5), (0, 5, 1), (2, 6, 7), (2, 7, 3), (1, 5, 6), (1, 6, 2)], farbe, bone='waffe' + side, glow=g, flat=True)
-            prev = o1
-        del prev
+    WAFFEN['liss'][waffe][0](m)
     return m
 
 
 # ------------------------------------------------------------------ Oona Moosmantel: Kräuterhexe mit Pilzhut
-def oona():
+def oona(waffe=0):
     b = knochen(hueft=0.46, schulter=0.94, kopf=1.02, arm=0.22, oberarm=0.21, beinx=0.10, schweif=(0, 0.16, 0.94), schweif2=(0, 0.26, 0.55))
 
     def angriffe(arme):
@@ -328,7 +309,7 @@ def oona():
 
     stil = {'armR': ((-50, 14, 0), (-40, 0, 0), (62, 0, 0)), 'armL': ((-8, -24, 0), (-42, 0, 0), (0, 0, 0)),
             'schritt': 50, 'schwungR': 8, 'schwungL': 34, 'neigung': 14, 'laufzeit': 0.5, 'angriffe': angriffe}
-    m = Modell('oona', b, bewegungen(stil))
+    m = Modell('oona', b, ruesten(stil, 'oona', waffe))
     moos, hell, haut, hut, creme = '#3f7038', '#93c45a', '#e7b48f', '#c8502f', '#f6e3b8'
     bein(m, 0.10, 0.46, 0.08, '#5b4632', '#6d4a2c', schaft=0.6)
     lappen = lambda a, i: 1 + (0.09 * math.sin(a * 7) if i >= 3 else 0.02 * math.sin(a * 7))  # noqa: E731
@@ -368,19 +349,12 @@ def oona():
         for i in range(5):
             a = math.radians(30 + 30 * i)
             m.ball((0.29 * math.cos(a), 0.05 + (0.2 + 0.05 * r) * math.sin(a), z - 0.06), (0.105, 0.03, 0.15), hell if (i + r) % 2 else moos, seg=8, rings=6, turn=(18, 0, math.degrees(a) - 90), bone=bone)
-    # Stab mit Leuchtknospe (Stab zeigt nach vorn; die Haltung stellt ihn auf)
-    x, z = -0.25, 0.51
-    m.tube([(x, 0.52, z), (x + 0.02, 0.1, z), (x - 0.015, -0.4, z + 0.01), (x + 0.02, -0.82, z), (x, -0.98, z + 0.05)], [0.022, 0.03, 0.028, 0.035, 0.022], '#7a5434', seg=8, bone='waffeR')
-    for k in range(4):
-        a = math.pi / 2 * k + 0.4
-        dx, dz = math.cos(a), math.sin(a)
-        m.tube([(x, -0.86, z), (x + 0.13 * dx, -0.98, z + 0.13 * dz), (x + 0.10 * dx, -1.14, z + 0.10 * dz), (x + 0.02 * dx, -1.2, z + 0.02 * dz)], [0.022, 0.024, 0.016, 0.006], '#8fbf4d', seg=6, bone='waffeR')
-    m.ball((x, -1.03, z), 0.095, '#d8ff72', seg=12, rings=8, bone='waffeR', glow=1)
+    WAFFEN['oona'][waffe][0](m)
     return m
 
 
 # ------------------------------------------------------------------ Tikk: Uhrwerk-Automat mit Blitzspulen
-def tikk():
+def tikk(waffe=0):
     b = knochen(hueft=0.50, schulter=1.0, kopf=1.10, arm=0.37, oberarm=0.23, beinx=0.15, schweif=(0, 0.34, 0.95), schweif2=(0, 0.5, 0.95))
 
     def angriffe(arme):
@@ -396,7 +370,7 @@ def tikk():
 
     stil = {'armR': ((-40, 10, 0), (-46, 0, 0), (0, 0, 0)), 'armL': ((-6, -16, 0), (-36, 0, 0), (0, 0, 0)),
             'schritt': 44, 'schwungR': 12, 'schwungL': 34, 'neigung': 12, 'laufzeit': 0.48, 'angriffe': angriffe}
-    clips = bewegungen(stil)
+    clips = ruesten(stil, 'tikk', waffe)
 
     def mit_schluessel(fn, runden):  # der Aufziehschlüssel im Rücken dreht sich immer
         def neu(t):
@@ -451,18 +425,20 @@ def tikk():
         dx, dy = math.cos(a), math.sin(a)
         m.tube([(0.4 + 0.05 * dx, -0.02 + 0.05 * dy, 0.56), (0.4 + 0.09 * dx, -0.02 + 0.09 * dy, 0.5), (0.4 + 0.045 * dx, -0.02 + 0.045 * dy, 0.43)], [0.024, 0.022, 0.012], messing, seg=6, bone='uarmL')
     m.tube([(-0.37, 0, 1.0), (-0.39, 0, 0.77), (-0.4, -0.02, 0.62)], [0.05, 0.055, 0.06], dunkel, seg=8, bones=['oarmR', 'uarmR', 'uarmR'])
-    # Kanone in Verlängerung des Unterarms (zeigt nach unten; der Schuss hebt den Arm)
-    m.lathe([(0.09, 0.12), (0.135, 0.09), (0.14, -0.1), (0.115, -0.14)], (-0.4, -0.02, 0.62), kupfer, seg=14, bone='waffeR', top='#e78f57')
-    m.lathe([(0.07, 0.0), (0.075, -0.16), (0.11, -0.2), (0.115, -0.25), (0.08, -0.26)], (-0.4, -0.02, 0.50), dunkel, seg=14, bone='waffeR')
-    m.lathe([(0.145, 0.02), (0.158, 0), (0.145, -0.02)], (-0.4, -0.02, 0.62), messing, seg=14, bone='waffeR')
-    m.lathe([(0.085, 0.0), (0.0, -0.002)], (-0.4, -0.02, 0.243), blau, seg=14, bone='waffeR', glow=1)
-    for k in range(3):
-        m.lathe([(0.075, 0.014), (0.092, 0), (0.075, -0.014)], (-0.4, -0.02, 0.46 - 0.045 * k), blau, seg=12, bone='waffeR', glow=0.9)
     # Aufziehschlüssel
     m.tube([(0, 0.3, 0.95), (0, 0.5, 0.95)], 0.035, dunkel, seg=8, bone='schweif')
     for s in (-1, 1):
         m.lathe([(0.075, 0.025), (0.12, 0.02), (0.12, -0.02), (0.075, -0.025), (0.075, 0.025)], (s * 0.12, 0.52, 0.95), messing, seg=14, turn=(90, 0, 0), bone='schweif')
+    WAFFEN['tikk'][waffe][0](m)
     return m
 
 
-ALLE = [bram, liss, oona, tikk]
+def mit_waffe(held, nr):
+    """Derselbe Held mit seiner zweiten oder dritten Waffe, als eigenes Modell bram1, bram2 …"""
+    def baue():
+        return held(nr)
+    baue.__name__ = f'{held.__name__}{nr}'
+    return baue
+
+
+ALLE = [bram, liss, oona, tikk] + [mit_waffe(h, nr) for h in (bram, liss, oona, tikk) for nr in (1, 2)]

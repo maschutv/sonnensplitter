@@ -3,10 +3,11 @@
 
 import { HELDEN } from '../daten/helden.js';
 import { SITZE } from '../netz/nachrichten.js';
+import { WAFFEN } from '../daten/waffen.js';
 import { NAME_MAX, saubererText } from '../core/text.js';
 import { SPIELERFARBEN } from '../grafik/darstellung.js';
 import { modusName } from './spielwahl.js';
-import { neu, mitFokus } from './symbole.js';
+import { neu, mitFokus, setzeSymbol } from './symbole.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -17,7 +18,7 @@ function kopiere(feld, knopf) {
 }
 
 export class Raumansicht {
-  /** tu: { gruende(), tritt(code), verlasse(), ladeEin(), bestaetige(antwort), held(id), modi(), starte(), sichere() } */
+  /** tu: { gruende(), tritt(code), verlasse(), ladeEin(), bestaetige(antwort), held(id), waffe(nr), modi(), starte(), sichere() } */
   constructor(stand, tu) {
     this.stand = stand; this.tu = tu;
     const name = $('#o-name'); name.maxLength = NAME_MAX; name.value = stand.name; name.addEventListener('input', () => { stand.name = saubererText(name.value, NAME_MAX); tu.sichere(); });
@@ -44,6 +45,7 @@ export class Raumansicht {
       const kopf = neu('img'), h = HELDEN.find((q) => q.id === s.held); kopf.src = `assets/bilder/kopf_${h.id}.png`; kopf.alt = ''; d.append(kopf, neu('b', '', s.name), neu('span', '', [h.name.split(' ')[0], i === 0 ? 'Gastgeber' : ''].filter(Boolean).join(', '))); return d;
     }));
     $('#raum .heldenwahl').replaceChildren(...HELDEN.map((h) => { const b = neu('button', sitze[du]?.held === h.id ? 'an' : ''), i = neu('img'); b.style.setProperty('--held', h.farbe); i.src = `assets/bilder/kopf_${h.id}.png`; i.alt = ''; b.append(i, neu('span', '', h.name.split(' ')[0])); b.onclick = () => this.tu.held(h.id); return b; }));
+    const meiner = sitze[du]?.held, s = this.stand.schrein[meiner]; $('#raum .waffenwahl').replaceChildren(...(s ? WAFFEN[meiner] : []).map((w, nr) => { const b = neu('button', nr === s.waffe ? 'an' : ''); b.disabled = !s.waffen[nr]; b.append(setzeSymbol(neu('div'), 'waffe', `${meiner}.${nr}`), neu('span', '', w.waffe)); b.onclick = () => this.tu.waffe(nr); return b; }));
     $('#raum .wohin').textContent = modusName(modus); $('#raum-modi').hidden = $('#raum-los').hidden = !gastgeber; $('#raum-los').disabled = sitze.length < 2;
     $('#raum .einladen').hidden = !gastgeber; $('#raum .warten').hidden = gastgeber; $('#einladen').disabled = sitze.length >= SITZE;
   }

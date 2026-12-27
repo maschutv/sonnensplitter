@@ -34,8 +34,8 @@ test('Sonnenschrein: zieht den Preis ab und hört bei der Höchststufe auf', () 
 
 test('Sonnenschrein: jeder Held hat eigenen Staub, alte Spielstände gehen an den zuletzt gespielten', () => {
   const s = pruefe({ schrein: { liss: { staub: 500, gekauft: { kraft: 1 } }, fremd: { staub: 9 } } }); assert.deepStrictEqual(Object.keys(s.schrein), ['bram', 'liss', 'oona', 'tikk']);
-  assert.ok(kaufe(s, 'liss', 'kraft')); assert.strictEqual(kaufe(s, 'bram', 'kraft'), false); assert.deepStrictEqual(s.schrein.bram, { staub: 0, gekauft: {} });
-  const alt = pruefe({ held: 'tikk', staub: 700, gekauft: { leben: 2 } }); assert.deepStrictEqual(alt.schrein.tikk, { staub: 700, gekauft: { leben: 2 } }); assert.deepStrictEqual(alt.schrein.bram, { staub: 0, gekauft: {} });
+  assert.ok(kaufe(s, 'liss', 'kraft')); assert.strictEqual(kaufe(s, 'bram', 'kraft'), false); const leer = { staub: 0, erz: 0, gekauft: {}, waffen: [1, 0, 0], waffe: 0 }; assert.deepStrictEqual(s.schrein.bram, leer);
+  const alt = pruefe({ held: 'tikk', staub: 700, gekauft: { leben: 2 } }); assert.deepStrictEqual(alt.schrein.tikk, { ...leer, staub: 700, gekauft: { leben: 2 } }); assert.deepStrictEqual(alt.schrein.bram, leer);
   assert.deepStrictEqual(pruefe(JSON.parse(JSON.stringify(alt))).schrein, alt.schrein);
 });
 

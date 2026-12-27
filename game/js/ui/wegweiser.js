@@ -16,8 +16,8 @@ export class Wegweiser {
   marke(id) {
     let m = this.marken.get(id);
     if (!m) {
-      const el = neu('div', `wegmarke ${id}`), spitze = neu('i', 'spitze'), weite = neu('b'), name = neu('span'); el.append(neu('i', 'puls'), spitze, weite, name); el.hidden = true; this.feld.append(el);
-      this.marken.set(id, (m = { el, spitze, weite, name, alt: {} }));
+      const el = neu('div', `wegmarke ${id}`), spitze = neu('i', 'spitze'), weite = neu('b'), schrift = neu('span'), name = neu('strong'), zusatz = neu('small'); schrift.append(name, zusatz); el.append(neu('i', 'puls'), spitze, weite, schrift); el.hidden = true; this.feld.append(el);
+      this.marken.set(id, (m = { el, spitze, weite, name, zusatz, alt: {} }));
     }
     return m;
   }
@@ -27,12 +27,13 @@ export class Wegweiser {
     const von = blick(G);
     for (const [id, m] of this.marken) if (!ziele.some((z) => z.id === id)) this.setze(m, 'da', false, (v) => { m.el.hidden = !v; });
     for (const z of ziele) {
-      const m = this.marke(z.id), dx = z.x - von.x, dy = z.y - von.y, d = Math.hypot(dx, dy); this.setze(m, 'da', d > NAH, (v) => { m.el.hidden = !v; });
-      if (d <= NAH) continue;
+      const m = this.marke(z.id), dx = z.x - von.x, dy = z.y - von.y, d = Math.hypot(dx, dy), da = d > NAH || !!z.immer; this.setze(m, 'da', da, (v) => { m.el.hidden = !v; });
+      if (!da) continue;
       const o = this.ort(b, z, dx, dy);
       m.el.style.translate = `${o.x.toFixed(1)}px ${o.y.toFixed(1)}px`; m.spitze.style.transform = `rotate(${o.a.toFixed(3)}rad)`;
       this.setze(m, 'hoch', Math.sin(o.a) < -0.35, (v) => m.el.classList.toggle('hoch', v)); // zeigt die Spitze nach oben, rutscht der Name darunter
       this.setze(m, 'weite', `${Math.round(d)} m`, (v) => { m.weite.textContent = v; }); this.setze(m, 'name', z.name, (v) => { m.name.textContent = v; });
+      this.setze(m, 'zusatz', z.zusatz ?? '', (v) => { m.zusatz.textContent = v; }); this.setze(m, 'schild', !!z.immer, (v) => m.el.classList.toggle('schild', v));
       this.setze(m, 'farbe', z.farbe, (v) => m.el.style.setProperty('--weg', v)); this.setze(m, 'eilig', !!z.eilig, (v) => m.el.classList.toggle('eilig', v));
     }
   }

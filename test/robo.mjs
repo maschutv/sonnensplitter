@@ -15,10 +15,12 @@ function schwebe(G) {
   return d > 1 ? { x: (z.x - p.x) / d, y: (z.y - p.y) / d } : null;
 }
 
+const nahe = (p, l) => l.reduce((a, b) => (Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? b : a));
+
 export function steuere(G) {
   const p = G.p; let x = 0, y = 0;
   const weg = (qx, qy, k, reich) => { const dx = p.x - qx, dy = p.y - qy, d = Math.hypot(dx, dy) || 0.1; if (d < reich) { x += (dx / d) * k * (1 - d / reich); y += (dy / d) * k * (1 - d / reich); } };
-  G.gitter.query(p.x, p.y, 6, (e) => weg(e.x, e.y, e.boss ? 4 : 1.5, 5 + e.r));
+  G.gitter.query(p.x, p.y, 6, (e) => e.typ !== 'erzader' && weg(e.x, e.y, e.boss ? 4 : 1.5, 5 + e.r));
   for (const s of G.feindschuesse) weg(s.x + s.vx * 0.25, s.y + s.vy * 0.25, 2.5, 2.6);
   let gefahr = false;
   for (const w of G.warnungen) if (inWarnung(w, p.x, p.y, 0.7)) { gefahr = w.dauer - w.t < 0.3; weg(w.x + Math.cos(w.a || 0) * 0.1, w.y + 0.05, 8, 12); }
@@ -31,6 +33,9 @@ export function steuere(G) {
   else if (G.auftrag && !freund) { const A = G.auftrag, a = A.art === 'geleit' ? 0 : G.zeit * 0.5, r = { schuetzen: 2.5, geleit: 1.2, pfaehle: 2.4, dieb: 0, ei: 3.2 }[A.art]; zx = A.x + Math.cos(a) * r; zy = A.y + Math.sin(a) * r; }
   else if (G.altar) { zx = G.altar.x + 1.6; zy = G.altar.y; }
   else if (freund) { zx = freund.x; zy = freund.y; }
+  else if (G.jagd?.steine.length) ({ x: zx, y: zy } = G.jagd.steine[0]);
+  else if (G.jagd?.proben.length && !G.jagd.laeuft.length && p.hp > G.stats.hp * 0.5) ({ x: zx, y: zy } = nahe(p, G.jagd.proben));
+  else if (G.adern.length && !G.boss && Math.hypot(nahe(p, G.adern).x - p.x, nahe(p, G.adern).y - p.y) < 14) { const e = nahe(p, G.adern), w = Math.atan2(p.y - e.y, p.x - e.x); zx = e.x + Math.cos(w) * 1.6; zy = e.y + Math.sin(w) * 1.6; }
   else for (const b of G.beute) { if (lava && (ufer(b.x, b.y) !== ufer(p.x, p.y) || Math.abs(b.y - flussMitte(G.T, b.x)) < FLUSS_BREITE * 0.6)) continue; const d = Math.hypot(b.x - p.x, b.y - p.y); if (d < bd) { bd = d; zx = b.x; zy = b.y; } }
   if (lava && zx !== null && ufer(zx, zy) !== ufer(p.x, p.y)) { const br = [...G.T.bruecken].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (Math.abs(p.x - br.x) > 1) { zx = br.x; zy = br.y + ufer(p.x, p.y) * 8; } else { zx = br.x; zy = br.y - ufer(p.x, p.y) * 9; } }
   if (zx !== null) { const d = Math.hypot(zx - p.x, zy - p.y) || 1; x += ((zx - p.x) / d) * 0.9; y += ((zy - p.y) / d) * 0.9; }

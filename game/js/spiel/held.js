@@ -1,10 +1,11 @@
-// Bewegung, Ausweichrolle, Grundangriffe und eigene Fähigkeiten der Helden.
+// Bewegung, Ausweichrolle und eigene Fähigkeiten (Q und R) der Helden. Die Grundangriffe stehen in angriffe.js.
 
 import { damp, turnTo, rnd, TAU, clamp, pick } from '../core/util.js';
 import { MAX_STUFE } from '../daten/ausbau.js';
 import { schiebeHeraus, untergrund, RADIUS } from './gelaende.js';
 import { als, lebende } from './spieler.js';
 import { emit, haerte, wucht, treffer, flaeche, schuss, zone, spaeter, heile, verletze } from './kampf.js';
+import { grundangriff, kette, ueberdreht, waffeVon } from './angriffe.js';
 
 const ROLL_ZEIT = 0.22, ROLL_WEG = 5.4, ROLL_LADEN = 2.1;
 
@@ -59,7 +60,7 @@ export function bewegeFigur(G, dt, eingabe) {
     schiebeHeraus(G.T, p);
   } else {
     const rausch = 1 + Math.min(0.12, G.rausch.n * 0.0006);
-    const v = G.held.speed * S.speed * rausch * (p.imFluss ? G.welt.fluss.tempo : 1) * (p.angriff && G.held.id === 'bram' ? 0.82 : 1) * (ueberdreht(G) ? 1.2 : 1);
+    const v = G.held.speed * S.speed * rausch * (p.imFluss ? G.welt.fluss.tempo : 1) * (p.angriff && waffeVon(G).schwer ? 0.82 : 1) * (ueberdreht(G) ? 1.2 : 1);
     // Zügiges, aber nicht ruckartiges Anfahren und Bremsen
     const rate = eingabe.x || eingabe.y ? 16 : 13;
     p.mx = damp(p.mx, eingabe.x * v, rate, dt); p.my = damp(p.my, eingabe.y * v, rate, dt);
@@ -93,113 +94,6 @@ export function rolle(G, eingabe) {
   p.mx = Math.cos(p.rollA) * G.held.speed; p.my = Math.sin(p.rollA) * G.held.speed;
   emit(G, 'rolle', { x: p.x, y: p.y, a: p.rollA });
   return true;
-}
-
-// ------------------------------------------------------------------ Grundangriffe
-const STUFEN = [1, 1.28, 1.62, 2.05, 2.6];
-const ANGRIFF = {
-  bram: {
-    takt: 0.74, reichweite: 4.2, dauer: 0.42, treff: 0.4,
-    los(G, a, n, st) {
-      const p = G.p, ult = p.rAktiv > 0, r = (3.1 + (st - 1) * 0.12) * G.stats.area * (ult ? 1.45 : 1), dmg = 30 * STUFEN[st - 1] * (ult ? 1.5 : 1);
-      const kaiser = ult && G.wege.r === 'a';
-      if (n === 2 || kaiser) { // dritter Schlag: Beben vor dem Helden
-        const x = p.x + Math.cos(a) * 2, y = p.y + Math.sin(a) * 2, rr = r * (G.evo.held ? 1.35 : 1.0);
-        flaeche(G, x, y, rr, dmg * (kaiser ? 1.35 : 1.7), { kick: 15, weg: true, src: 'held', farbe: '#ffb04a', brennt: G.evo.held ? { t: 2.5, dps: 14 } : null });
-        emit(G, 'beben', { x, y, r: rr, farbe: '#ff9a3a' }); wucht(G, 0.055, 0.3);
-        if (G.evo.held) for (let i = 0; i < 6; i++) schuss(G, { x, y, a: (i / 6) * TAU, v: 13, dmg: dmg * 0.5, modell: 'splitter', farbe: '#ff8a2e', durch: 3, dauer: 0.6, src: 'held', s: 1.2 });
-        return;
-      }
-      if (kegel(G, a, r, 2.6, dmg, { kick: 9, src: 'held', farbe: '#ffc27a' })) wucht(G, 0.03, 0.12);
-      emit(G, 'hieb', { x: p.x, y: p.y, a, r, richtung: n ? -1 : 1, farbe: '#ff9a3a', breit: 2.6 });
-    },
-  },
-  liss: {
-    takt: 0.36, reichweite: 7.5, dauer: 0.28, treff: 0.42,
-    los(G, a, n, st) {
-      const p = G.p, r = 2.3 * G.stats.area, dmg = 13 * STUFEN[st - 1];
-      if (n === 2) {
-        const R = r * 1.25;
-        flaeche(G, p.x, p.y, R, dmg * 1.3, { kick: 6, weg: true, src: 'held', farbe: '#7ff7e6' });
-        emit(G, 'hieb', { x: p.x, y: p.y, a, r: R, richtung: 1, farbe: '#4ff2e0', breit: TAU });
-      } else {
-        kegel(G, a, r, 2.3, dmg, { kick: 3, src: 'held', farbe: '#7ff7e6' });
-        emit(G, 'hieb', { x: p.x, y: p.y, a, r, richtung: n ? -1 : 1, farbe: '#4ff2e0', breit: 2.3 });
-      }
-      const m = 1 + (st >= 3 ? 1 : 0) + (G.evo.held ? 2 : 0) + Math.floor(G.stats.count / 2);
-      for (let i = 0; i < m; i++) schuss(G, { x: p.x, y: p.y, a: a + (i - (m - 1) / 2) * 0.2, v: 19, dmg: dmg * 0.75, r: 0.55, modell: 'sichel', farbe: '#7ff7e6', durch: 1 + st + (G.evo.held ? 6 : 0), dauer: 0.42, s: 0.9 * G.stats.area, src: 'held', liegt: true });
-    },
-  },
-  oona: {
-    takt: 0.68, reichweite: 9.5, dauer: 0.4, treff: 0.5,
-    los(G, a, n, st) {
-      const p = G.p, m = 1 + Math.floor(st / 2) + Math.floor(G.stats.count / 2) + (G.evo.held ? 2 : 0), dmg = 17 * STUFEN[st - 1], R = 1.75 * G.stats.area * (G.evo.held ? 1.25 : 1);
-      for (let i = 0; i < m; i++) schuss(G, {
-        x: p.x + Math.cos(a) * 0.7, y: p.y + Math.sin(a) * 0.7, h: 1.2, a: a + (i - (m - 1) / 2) * 0.24 + rnd(-0.05, 0.05), v: 14, dmg: dmg * 0.4, r: 0.35, modell: 'kugel', farbe: '#c8ff5a', dauer: 0.75, sucht: 3.5, src: 'held', s: 0.85,
-        beiEnde: (g, s) => { flaeche(g, s.x, s.y, R, dmg, { kick: 4, weg: true, src: 'held', farbe: '#c8ff5a', brennt: { t: 2.5, dps: dmg * 0.3, gift: true } }); emit(g, 'platzer', { x: s.x, y: s.y, r: R, farbe: '#b8f04a' }); if (g.evo.held && Math.random() < 0.35) zone(g, { art: 'gift', x: s.x, y: s.y, r: 1.6, dmg: 9, takt: 0.4, dauer: 2, src: 'held' }); },
-      });
-    },
-  },
-  tikk: {
-    takt: 0.21, reichweite: 9.5, dauer: 0.22, treff: 0.15,
-    los(G, a, n, st) {
-      const p = G.p, m = 1 + (st >= 4 ? 1 : 0) + Math.floor(G.stats.count / 2) + (G.evo.held ? 1 : 0), dmg = 10 * STUFEN[st - 1], spr = 2 + Math.floor(st / 2) + (G.evo.held ? 3 : 0);
-      for (let i = 0; i < m; i++) schuss(G, {
-        x: p.x + Math.cos(a) * 0.8, y: p.y + Math.sin(a) * 0.8, a: a + (i - (m - 1) / 2) * 0.12 + rnd(-0.045, 0.045), v: 24, dmg, r: 0.32, modell: 'splitter', farbe: '#7fe4ff', dauer: 0.48, durch: 1, src: 'held', kick: 2.5, s: 0.95,
-        beiTreffer: (g, s, e) => { if (Math.random() < 0.5 + st * 0.05) kette(g, e, spr, dmg * 0.6, 'held', new Set([e])); },
-      });
-      emit(G, 'muendung', { x: p.x + Math.cos(a) * 0.95, y: p.y + Math.sin(a) * 0.95, farbe: '#7fe4ff' });
-    },
-  },
-};
-
-function kegel(G, a, r, winkel, dmg, o) {
-  const p = G.p, ziele = [];
-  G.gitter.query(p.x, p.y, r, (e) => {
-    let d = (Math.atan2(e.y - p.y, e.x - p.x) - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU;
-    if (Math.abs(d) < winkel / 2 + 0.15 || Math.hypot(e.x - p.x, e.y - p.y) < e.r + 0.6) ziele.push(e);
-  });
-  for (const e of ziele) treffer(G, e, dmg, o);
-  return ziele.length;
-}
-
-/** Blitz, der von Gegner zu Gegner springt. */
-export function kette(G, von, n, dmg, src, getroffen, gabel = 0) {
-  let e = von;
-  for (let i = 0; i < n; i++) {
-    const z = G.gitter.nearest(e.x, e.y, 5.2, getroffen);
-    if (!z) return;
-    getroffen.add(z);
-    emit(G, 'blitz', { x0: e.x, y0: e.y, x1: z.x, y1: z.y, farbe: '#7fe4ff' });
-    treffer(G, z, dmg, { src, farbe: '#8fe8ff', kick: 1.5 });
-    if (gabel && Math.random() < gabel) kette(G, z, 2, dmg * 0.7, src, getroffen);
-    e = z;
-  }
-}
-
-/** Tikks Weg „Überdrehzahl“ wirkt gerade. */
-const ueberdreht = (G) => G.p.rAktiv > 0 && G.held.id === 'tikk' && G.wege.r === 'b';
-
-function grundangriff(G, dt) {
-  const p = G.p, A = ANGRIFF[G.held.id];
-  if (p.angriff) {
-    const an = p.angriff; an.t += dt;
-    if (!an.los && an.t >= an.dauer * A.treff) { an.los = true; A.los(G, an.a, an.n, G.faehigkeiten.held); }
-    if (an.t >= an.dauer) p.angriff = null;
-  }
-  p.cdAngriff -= dt;
-  if (p.cdAngriff > 0 || p.roll > 0 || p.sprung) return;
-  let a;
-  if (p.zielt) a = Math.atan2(p.zielY - p.y, p.zielX - p.x);
-  else {
-    const z = G.gitter.nearest(p.x, p.y, A.reichweite * (G.held.id === 'bram' ? G.stats.area : 1));
-    if (!z) return;
-    a = Math.atan2(z.y - p.y, z.x - p.x);
-  }
-  const takt = A.takt * G.stats.cd * (ueberdreht(G) ? 0.5 : 1);
-  p.cdAngriff = takt;
-  p.angriff = { a, t: 0, dauer: Math.min(A.dauer, takt * 0.98), n: p.serie % 3 };
-  p.serie++;
 }
 
 // ------------------------------------------------------------------ Fähigkeit Q
@@ -374,7 +268,6 @@ export function wirkeR(G) {
   return true;
 }
 
-export const angriffsReichweite = (id) => ANGRIFF[id].reichweite;
 export const heldStufeMax = MAX_STUFE;
 export const rollAnteil = (p) => clamp(1 - p.roll / ROLL_ZEIT, 0, 1);
 export const rollLadezeit = ROLL_LADEN;

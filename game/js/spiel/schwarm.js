@@ -142,9 +142,9 @@ export function bewegeGegner(G, dt) {
       if (p.keim) { if ((e.steinT || 0) < G.zeit) { e.steinT = G.zeit + 0.9; verletzeKeim(G, e.dmg); } } else if (!p.stein) verletze(G, e.dmg * (e.zustand === 'rennt' ? 1.4 : 1), e.x, e.y, p);
       else if ((e.steinT || 0) < G.zeit) { e.steinT = G.zeit + 0.9; verletzeStein(G, e.dmg * 0.5); }
     }
-    if ((G.frei ? d > 38 && !e.wille : Math.hypot(G.mitte.x - e.x, G.mitte.y - e.y) > 38 + G.mitte.weit) && !e.elite && !e.auftrag) { const [x, y] = randpunkt(G, RAND + 1); e.x = x; e.y = y; e.auftritt = 0; } // abgehängte Gegner holen auf
+    if ((G.frei ? d > 38 && !e.wille : Math.hypot(G.mitte.x - e.x, G.mitte.y - e.y) > 38 + G.mitte.weit) && !e.elite && !e.auftrag && !GEGNER[e.typ].fest) { const [x, y] = randpunkt(G, RAND + 1); e.x = x; e.y = y; e.auftritt = 0; } // abgehängte Gegner holen auf
   }
 }
 
-export const istBossZeit = (G) => !G.boss && !G.bossTot && ablauf(G).bossZeit(G);
+export const istBossZeit = (G) => !G.boss && !G.bossTot && !G.zugabe && ablauf(G).bossZeit(G);
 export { BOSSE };

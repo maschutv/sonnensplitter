@@ -36,6 +36,8 @@ export const GEGNER = {
   mondsense: { name: 'Mondsensen', hp: 120, speed: 3.1, dmg: 24, r: 0.55, xp: 6, masse: 2.4, farbe: '#9cc8ff', fliegt: true, verhalten: 'maeht' },
   // Nur in Aufträgen. fest: rührt sich nicht vom Fleck
   nachtpfahl: { name: 'Nachtpfähle', hp: 230, speed: 0, dmg: 6, r: 0.6, xp: 8, masse: 1e4, farbe: '#d25aff', verhalten: 'ruft', fest: true },
+  // Kein Feind, sondern Beute: steht still, wehrt sich nicht und gibt Sternerz her
+  erzader: { name: 'Erzadern', hp: 130, speed: 0, dmg: 0, r: 0.8, xp: 0, masse: 1e4, farbe: '#7fe4ff', verhalten: 'ruht', fest: true },
   dieb: { name: 'Schatzdieb', hp: 210, speed: 5.1, dmg: 0, r: 0.45, xp: 10, masse: 2, farbe: '#ffd23a', verhalten: 'flieht' },
 };
 
@@ -55,5 +57,9 @@ export const haeufig = (typ) => { const d = GEGNER[typ]; return d.schwarm ? 6 : 
 export const BOSSE = {
   grimmwurz: { name: 'Grimmwurz', titel: 'Der Wald, der nicht mehr schläft', hp: 5200, speed: 2.3, dmg: 24, r: 1.5, xp: 60, masse: 60, farbe: '#a6ff5e', muster: ['stampf', 'wurzeln', 'brut', 'ring'] },
   schlackmaul: { name: 'Schlackmaul', titel: 'Bauch voller Vulkane', hp: 13500, speed: 2.8, dmg: 30, r: 1.7, xp: 90, masse: 80, farbe: '#ff8126', muster: ['sprung', 'regen', 'faecher', 'sprung'] },
-  vesper: { name: 'Vesper', titel: 'Königin der letzten Nacht', hp: 30000, speed: 3.4, dmg: 32, r: 1.1, xp: 0, masse: 50, farbe: '#ff86e0', muster: ['spirale', 'schwingen', 'ring', 'brut', 'strahlen'] },
+  vesper: { name: 'Vesper', titel: 'Königin der letzten Nacht', hp: 30000, speed: 3.4, dmg: 32, r: 1.1, xp: 0, masse: 50, farbe: '#ff86e0', fliegt: true, muster: ['spirale', 'schwingen', 'ring', 'brut', 'strahlen'] },
+  // Nur in der Titanenjagd und in der Zugabe
+  karrak: { name: 'Karrak', titel: 'Der Berg, der aufstand', titan: true, hp: 7600, speed: 2.1, dmg: 27, r: 1.75, xp: 60, masse: 90, farbe: '#5ff0ff', muster: ['felswurf', 'bebenkreuz', 'stampf', 'splitterpanzer'] },
+  ysmir: { name: 'Ysmir', titel: 'Die Schlange unter den Sternen', titan: true, hp: 6400, speed: 3.6, dmg: 25, r: 1.35, xp: 60, masse: 70, farbe: '#8dff9a', muster: ['durchbruch', 'giftatem', 'umschlingen', 'spirale'] },
+  korvath: { name: 'Korvath', titel: 'Schwingen des Gewitters', titan: true, hp: 6000, speed: 3.9, dmg: 25, r: 1.2, xp: 60, masse: 50, farbe: '#ffe14d', fliegt: true, muster: ['sturzflug', 'blitzgitter', 'faecher', 'wirbelstuerme'] },
 };

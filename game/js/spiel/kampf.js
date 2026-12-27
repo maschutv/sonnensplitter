@@ -7,6 +7,7 @@ import { rnd, TAU, clamp } from '../core/util.js';
 import { GEGNER } from '../daten/gegner.js';
 import { schiebeHeraus, flussMitte, FLUSS_BREITE, RADIUS } from './gelaende.js';
 import { hatKraft } from '../daten/kraefte.js';
+import { SCHAERFE_WERT } from '../daten/waffen.js';
 import { als } from './spieler.js';
 import { faengtAb, stehtAuf, stichtZurueck } from './relikte.js';
 
@@ -42,7 +43,7 @@ export const spaeter = (G, sek, fn) => G.zeitplan.push({ t: sek, fn, von: G.ich 
 export function treffer(G, e, dmg, o = {}) {
   if (e.dead || e.unverwundbar || e.tief) return 0;
   const S = G.stats, crit = !o.still && (o.festCrit || Math.random() < S.crit);
-  let d = dmg * S.dmg * (G.ich.relikte.siegesrausch ? 1 + Math.min(0.4, G.rausch.n * 0.002) : 1) * (crit ? S.critDmg : 1) * (e.frost > 0 ? 1.25 : 1) * rnd(0.92, 1.08);
+  let d = dmg * S.dmg * (o.src === 'held' ? 1 + G.ich.schaerfe * SCHAERFE_WERT : 1) * (G.ich.relikte.siegesrausch ? 1 + Math.min(0.4, G.rausch.n * 0.002) : 1) * (crit ? S.critDmg : 1) * (e.frost > 0 ? 1.25 : 1) * rnd(0.92, 1.08);
   if (GEGNER[e.typ]?.schild && imSchild(G, e, o)) { d *= 0.25; o = { ...o, farbe: '#a8b4d8' }; }
   if (e.schirm > 0) { d *= 0.12; o = { ...o, farbe: '#5ab8ff' }; }
   d = Math.max(1, hatKraft(G.ich, 'gold') ? d * 1.35 : d);
@@ -60,7 +61,7 @@ export function treffer(G, e, dmg, o = {}) {
   if (o.langsam) { e.langsam = Math.max(e.langsam, o.langsam.t); e.langsamF = o.langsam.f; }
   if (o.frost && !e.boss) e.frost = Math.max(e.frost, o.frost * (e.elite ? 0.4 : 1));
   emit(G, 'treffer', { x: e.x, y: e.y, h: e.h || 0, r: e.r, d, crit, farbe: o.farbe || '#ffffff', still: o.still });
-  if (e.hp <= 0) toete(G, e, o);
+  if (e.hp <= 0) toete(G, e);
   return d;
 }
 
@@ -79,7 +80,7 @@ export function flaeche(G, x, y, r, dmg, o = {}) {
   return ziele.length;
 }
 
-function toete(G, e, o) {
+function toete(G, e) {
   e.dead = true;
   G.kills++;
   G.rausch.n++; G.rausch.t = 3.2;
@@ -94,12 +95,13 @@ function toete(G, e, o) {
   leuchte(G, e);
   if (G.ich.relikte.blutmond && ++G.ich.blut >= 12) { G.ich.blut = 0; if (G.p.hp > 0) heile(G, 1 + G.stats.hp * 0.02); }
   if (e.boss) return; // Belohnung regelt der Bossablauf
+  if (e.typ === 'erzader') { streueErz(G, e.x, e.y, 3); return; }
   beute(G, e);
   if (e.elite) {
     wucht(G, 0.09, 0.45);
     legeTruhe(G, e.x, e.y);
+    streueErz(G, e.x, e.y, 1);
   }
-  void o;
 }
 
 /** Ein Sternenei in der Nähe nimmt das Licht des Besiegten auf. */
@@ -127,6 +129,9 @@ export function legeTruhe(G, x, y) {
   G.beute.push({ art: 'truhe', x: k.x, y: k.y, vx: 0, vy: 0, t: 0 });
 }
 
+/** Sternerz für die Schmiede. Eine Ader gibt mehr her als ein Alphawesen. */
+export function streueErz(G, x, y, n) { for (let i = 0; i < n; i++) { const a = rnd(0, TAU), v = n > 1 ? rnd(3, 6) : 1.5; G.beute.push({ art: 'erz', wert: 1, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0 }); } }
+
 function beute(G, e) {
   let xp = e.xp * (e.elite ? 6 : 1);
   while (xp > 0) {
@@ -144,6 +149,9 @@ function beute(G, e) {
 }
 
 // ------------------------------------------------------------------ Schaden am Helden
+/** Niemand steht mehr. Wer den letzten Fürsten schon besiegt hat (Zugabe), dem ist der Sieg trotzdem sicher. */
+export const verliere = (G) => { G.ergebnis ??= G.siegZeit !== null ? 'sieg' : 'gefallen'; };
+
 export function verletze(G, dmg, x, y, p = G.p) {
   const { held, stats } = p.von;
   if (p.von.waehlt || p.schutz > 0 || p.roll > 0 || p.hp <= 0 || G.ergebnis || faengtAb(G, p)) return false;
@@ -161,7 +169,7 @@ export function verletze(G, dmg, x, y, p = G.p) {
     Object.assign(p, { hp: 0, rAktiv: 0, roll: 0, sprung: null, hoch: 0, angriff: null, unten: true, rettung: 0 }); p.von.kraft = null; p.stuerze++;
     G.zeitlupe = 0.25;
     emit(G, 'gefallen', { x: p.x, y: p.y, nr: p.von.nr });
-    if (G.spieler.every((s) => s.p.hp <= 0)) G.ergebnis = 'gefallen';
+    if (G.spieler.every((s) => s.p.hp <= 0)) verliere(G);
   }
   return true;
 }

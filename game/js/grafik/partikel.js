@@ -32,7 +32,7 @@ const hoch = (liste, n) => { for (const a of liste) { a.clearUpdateRanges(); a.a
 /** Ein Topf je Mischart: leuchtend oder deckend (Rauch, Staub, Blätter). Leuchtendes deckt den hellen Boden halb ab und hat einen weißen Kern, sonst verblasst es darauf. */
 export class Partikel {
   constructor(szene, max, leuchtend, atlas) {
-    this.max = max; this.n = 0; this.d = new Float32Array(max * 18);
+    this.max = max; this.n = 0; this.menge = 1; this.d = new Float32Array(max * 18);
     const g = QUAD(); this.g = g;
     this.iOrt = inst(g, 'iOrt', max, 4); this.iTempo = inst(g, 'iTempo', max, 4); this.iFarbe = inst(g, 'iFarbe', max, 4);
     const m = new THREE.ShaderMaterial({
@@ -53,8 +53,9 @@ export class Partikel {
     this.netz = new THREE.Mesh(g, m); this.netz.frustumCulled = false; this.netz.renderOrder = leuchtend ? 6 : 5; szene.add(this.netz);
   }
 
-  /** o: x,y,z, vx,vy,vz, zeit, s0,s1 (Größe von/bis), farbe [r,g,b], a (Deckkraft), form, zug (Schwerkraft), brems, dreh, spin */
+  /** menge (0 bis 1) lässt einen Teil der Teilchen weg; o.immer gilt trotzdem. o: x,y,z, vx,vy,vz, zeit, s0,s1 (Größe von/bis), farbe [r,g,b], a (Deckkraft), form, zug (Schwerkraft), brems, dreh, spin */
   neu(o) {
+    if (this.menge < 1 && !o.immer && Math.random() > this.menge) return;
     // Voll: den ältesten Bereich überschreiben statt neue zu verwerfen
     const i = (this.n < this.max ? this.n++ : (Math.random() * this.max) | 0) * 18, d = this.d, f = o.farbe;
     d[i] = o.x; d[i + 1] = o.y; d[i + 2] = o.z; d[i + 3] = o.vx || 0; d[i + 4] = o.vy || 0; d[i + 5] = o.vz || 0; d[i + 6] = 0; d[i + 7] = o.zeit; d[i + 8] = o.s0; d[i + 9] = o.s1 ?? 0;

@@ -9,6 +9,9 @@ import { BEGLEITER } from './begleiter.js';
 /** Anzahl gesetzter Bits: gemerkt wird, welche Helden gesiegt haben und welche Kräfte schon da waren. */
 const anzahl = (bits) => { let n = 0; for (; bits; bits >>= 1) n += bits & 1; return n; };
 
+/** Je Held: wie viele Waffen er dazugeschmiedet hat. */
+const geschmiedet = (s) => Object.values(s.schrein).map(({ waffen }) => waffen.slice(1).filter(Boolean).length);
+
 export const ERFOLGE = [
   { id: 'erstes', name: 'Erster Sonnenstrahl', text: 'Schaffe ein Level', ziel: 1, lohn: 30, wert: (s) => s.level, symbol: ['relikt', 'zweitesonne'] },
   { id: 'alleLevel', name: 'Sonnenaufgang', text: 'Schaffe alle neun Level', ziel: LEVEL.length, lohn: 150, wert: (s) => s.level, symbol: ['faehigkeit', 'lanze'] },
@@ -30,4 +33,8 @@ export const ERFOLGE = [
   { id: 'alleTiere', name: 'Bunte Schar', text: 'Ziehe alle drei Begleiter groß', ziel: BEGLEITER.length - 1, lohn: 100, wert: (s) => anzahl(s.taten.tiere), symbol: ['ei', ''] },
   { id: 'buende', name: 'Vereinte Kräfte', text: 'Schließe 10 Bündnisse', ziel: 10, lohn: 60, wert: (s) => s.taten.buende, symbol: ['faehigkeit', 'blitz'] },
   { id: 'pakte', name: 'Freund der Finsternis', text: 'Gewinne mit vier Nachtpakten zugleich', ziel: 4, lohn: 150, wert: (s) => s.taten.pakte, symbol: ['faehigkeit', 'echo'] },
+  { id: 'schmied', name: 'Neues Eisen', text: 'Schmiede eine Waffe', ziel: 1, lohn: 30, wert: (s) => Math.max(...geschmiedet(s)), symbol: ['waffe', 'bram.1'] },
+  { id: 'arsenal', name: 'Volle Waffenkammer', text: 'Schmiede mit jedem Helden eine Waffe', ziel: HELDEN.length, lohn: 120, wert: (s) => geschmiedet(s).filter((n) => n > 0).length, symbol: ['waffe', 'liss.1'] },
+  { id: 'titanen', name: 'Riesentöter', text: 'Gewinne die Titanenjagd', ziel: 1, lohn: 120, wert: (s) => (s.beste.titan ? 1 : 0), symbol: ['waffe', 'bram.2'] },
+  { id: 'zugabe', name: 'Noch nicht genug', text: 'Halte drei Minuten Zugabe durch', ziel: 180, lohn: 80, wert: (s) => s.beste.zugabe, symbol: ['waffe', 'tikk.2'] },
 ];

@@ -1,6 +1,8 @@
 // Anzeige während des Spiels. Schreibt nur ins DOM, wenn sich ein Wert geändert hat.
 
-import { TAU } from '../core/util.js';
+import { TAU, fmtTime } from '../core/util.js';
+import { BOSSE } from '../daten/gegner.js';
+import { LOHN } from '../daten/titanen.js';
 import { ablauf } from '../spiel/modi.js';
 import { SPIELERFARBEN } from '../grafik/darstellung.js';
 import { Gruppe } from './gruppe.js';
@@ -22,7 +24,7 @@ const $ = (s) => document.querySelector(s);
 export class Anzeige {
   constructor() {
     this.alt = {}; this.e = {};
-    for (const [k, s] of Object.entries({ hud: '#hud', xp: '#xpleiste i', stufe: '#stufe b', uhr: '#uhr', welt: '#weltname', boss: '#boss', bossName: '#boss b', bossTitel: '#boss span', bossVoll: '#boss .voll', bossNach: '#boss .nach', kills: '#kills', staub: '#staub', rausch: '#rausch', rauschZahl: '#rausch b', ansage: '#ansage', karte: '#weltkarte', leben: '.leben', lebenVoll: '.leben .voll', lebenNach: '.leben .nach', lebenText: '.leben span', rollen: '#rollen', stein: '#kristall', steinVoll: '#kristall .voll', steinNach: '#kristall .nach', q: '#t-q', qZahl: '#t-q em', r: '#t-r', plan: '#karte', kopf: '#kopf', faehig: '#faehigkeiten', passiv: '#passive', relikte: '#relikte', auftrag: '#auftrag', aName: '#auftrag b', aZeit: '#auftrag em', aText: '#auftrag span', aVoll: '#auftrag .voll', kraft: '#kraft', kName: '#kraft b', kText: '#kraft span', kVoll: '#kraft .voll', tier: '#tier', tVoll: '#tier .voll' })) this.e[k] = $(s);
+    for (const [k, s] of Object.entries({ hud: '#hud', xp: '#xpleiste i', stufe: '#stufe b', uhr: '#uhr', welt: '#weltname', boss: '#boss', bossName: '#boss b', bossTitel: '#boss span', bossVoll: '#boss .voll', bossNach: '#boss .nach', kills: '#kills', staub: '#staub', rausch: '#rausch', rauschZahl: '#rausch b', ansage: '#ansage', karte: '#weltkarte', leben: '.leben', lebenVoll: '.leben .voll', lebenNach: '.leben .nach', lebenText: '.leben span', rollen: '#rollen', stein: '#kristall', steinVoll: '#kristall .voll', steinNach: '#kristall .nach', q: '#t-q', qZahl: '#t-q em', r: '#t-r', plan: '#karte', kopf: '#kopf', faehig: '#faehigkeiten', passiv: '#passive', relikte: '#relikte', auftrag: '#auftrag', aName: '#auftrag b', aZeit: '#auftrag em', aText: '#auftrag span', aVoll: '#auftrag .voll', kraft: '#kraft', kName: '#kraft b', kText: '#kraft span', kVoll: '#kraft .voll', tier: '#tier', tVoll: '#tier .voll', erz: '#erz', erzZeile: '#erzzeile', jagd: '#jagd', jName: '#jagd b', jText: '#jagd span', jVoll: '#jagd .voll' })) this.e[k] = $(s);
     this.k = this.e.plan.getContext('2d'); this.kTakt = 0; this.gruppe = new Gruppe($('#gruppe')); this.weg = new Wegweiser($('#wegweiser'));
   }
 
@@ -54,8 +56,8 @@ export class Anzeige {
       else if (e.t === 'gefallen') this.geist(G, e.nr);
       else if (e.t === 'waechst') this.gewachsen(G, e);
       else if (e.t === 'wut') this.rufe(`${G.boss?.name ?? 'Der Fürst'} rast vor Wut`, 'gefahr');
-      else if (e.t === 'boss') this.weltkarte('Nachtfürst', e.name, e.titel);
-      else if (e.t === 'bossTot') this.weltkarte('Besiegt', e.name, e.tor ? 'Ein Sonnentor öffnet sich.' : 'Die Nacht hält den Atem an.');
+      else if (e.t === 'boss') this.weltkarte(BOSSE[G.boss?.typ]?.titan ? 'Titan' : 'Nachtfürst', e.name, e.titel);
+      else if (e.t === 'bossTot') this.weltkarte('Besiegt', e.name, e.tor ? (G.riss ? 'Heim durchs Sonnentor, oder weiterkämpfen im Nachtriss?' : 'Ein Sonnentor öffnet sich.') : 'Die Nacht hält den Atem an.');
       else if (e.t === 'welt') this.weltkarte(e.kopf, e.name, e.text);
     }
   }
@@ -70,7 +72,8 @@ export class Anzeige {
     const p = G.p, S = G.stats, e = this.e;
     this.ereignisse(G);
     this.balken('xp', G.xp / xpFuer(p.stufe)); this.text('stufe', p.stufe); this.text('kills', G.kills.toLocaleString('de-DE')); this.text('staub', G.staub); this.text('welt', G.welt.name);
-    this.text('uhr', ablauf(G).uhr(G)); this.gruppe.zeige();
+    this.text('erz', G.erz); this.setze('erzDa', G.erz > 0, (v) => { e.erzZeile.hidden = !v; });
+    this.text('uhr', G.zugabe ? `Zugabe ${fmtTime(G.zugabe.t)}` : ablauf(G).uhr(G)); this.jagd(G); this.gruppe.zeige();
     if (G.stein) { const k = G.stein.hp / G.stein.maxHp; this.balken('steinVoll', k); this.balken('steinNach', k); this.setze('steinNot', k < 0.35, (v) => e.stein.classList.toggle('knapp', v)); }
     const l = p.hp / S.hp; this.balken('lebenVoll', l); this.balken('lebenNach', l); this.text('lebenText', `${Math.ceil(p.hp)} / ${S.hp}`); this.setze('knapp', l < 0.3, (v) => e.leben.classList.toggle('knapp', v));
     this.setze('bossDa', G.boss, (b) => { e.boss.hidden = !b; if (b) { e.bossName.textContent = b.name; e.bossTitel.textContent = b.titel; } }); if (G.boss) { this.balken('bossVoll', G.boss.hp / G.boss.maxHp); this.balken('bossNach', G.boss.hp / G.boss.maxHp); }
@@ -96,6 +99,13 @@ export class Anzeige {
     this.balken('tVoll', reife(b)); this.setze('tFertig', b.stufe >= TIER_MAX, (v) => this.e.tier.classList.toggle('fertig', v));
   }
 
+  /** Titanenjagd: erst wählen, dann zeigt der Balken, wie wach der Titan schon ist. */
+  jagd(G) {
+    const J = G.jagd, wahl = J?.phase === 'wahl', da = wahl || J?.phase === 'pruefung' || J?.phase === 'erwacht'; this.setze('jagdDa', da, (v) => { this.e.jagd.hidden = !v; }); if (!da) return;
+    const T = BOSSE[J.titan]; this.text('jName', wahl ? 'Wähle deine Beute' : `${T.name} erwacht`); this.text('jText', wahl ? 'Bleib an einem Titanenstein stehen.' : `Bestehe Prüfungen an den Steinen. Lohn: ${LOHN[J.lohn].name}`);
+    this.balken('jVoll', wahl ? Math.max(0, ...J.steine.map((s) => s.laden)) : J.punkte / 100); this.setze('jFarbe', T?.farbe ?? '#ffd23a', (v) => this.e.jagd.style.setProperty('--weg', v));
+  }
+
   /** Laufender Auftrag: Beim Sonnenkeim zeigt der Balken sein Leben, sonst den Fortschritt. */
   auftrag(A) {
     this.setze('auftragDa', !!A, (v) => { this.e.auftrag.hidden = !v; }); if (!A) return;
@@ -111,7 +121,7 @@ export class Anzeige {
     k.strokeStyle = G.welt.fluss.farbe[1]; k.globalAlpha = 0.55; k.lineWidth = 7 * s; k.beginPath(); for (let x = -RADIUS; x <= RADIUS; x += 4) k.lineTo(X(x), Y(flussMitte(G.T, x))); k.stroke(); k.globalAlpha = 1;
     k.fillStyle = '#d8b07a'; for (const b of G.T.bruecken) k.fillRect(X(b.x) - 2.5 * s, Y(b.y) - 6 * s, 5 * s, 12 * s);
     k.fillStyle = 'rgba(200,190,235,.5)'; for (const t of G.T.teile) if (t.platz > 2) k.fillRect(X(t.x) - 2.5, Y(t.y) - 2.5, 5, 5);
-    for (const e of G.gegner) { const g = e.boss ? 9 : e.elite ? 7 : 2.4; k.fillStyle = ALPHAS[e.alpha]?.farbe ?? '#ff6a78'; k.fillRect(X(e.x) - g / 2, Y(e.y) - g / 2, g, g); }
+    for (const e of G.gegner) { const g = e.boss ? 9 : e.elite ? 7 : 2.4; if (e.typ === 'erzader') { k.fillStyle = '#7fe4ff'; k.beginPath(); k.moveTo(X(e.x), Y(e.y) - 6); k.lineTo(X(e.x) + 4, Y(e.y)); k.lineTo(X(e.x), Y(e.y) + 6); k.lineTo(X(e.x) - 4, Y(e.y)); k.fill(); continue; } k.fillStyle = ALPHAS[e.alpha]?.farbe ?? '#ff6a78'; k.fillRect(X(e.x) - g / 2, Y(e.y) - g / 2, g, g); }
     k.fillStyle = '#ff6a78'; for (const [x, y] of G.punkte || []) k.fillRect(X(x) - 1.2, Y(y) - 1.2, 2.4, 2.4); // online: ferne Gegner kennt der Gast nur als Punkte
     k.fillStyle = '#ffc23a'; for (const b of G.beute) if (b.art === 'truhe') k.fillRect(X(b.x) - 3, Y(b.y) - 3, 6, 6);
     for (const z of wohin) {

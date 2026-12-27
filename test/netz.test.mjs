@@ -61,8 +61,11 @@ test('Nachrichten: nur bekannte Arten, nur erlaubte Werte, keine fremden Felder'
   assert.equal(liesVomGast({ t: 'start' }), null, 'Ein Gast kann keinen Lauf starten');
   assert.equal(liesVomGastgeber({ t: 'raum', du: 0, sitze: [], modus: { art: 'level', nr: 99 } }), null);
   assert.equal(liesVomGastgeber({ t: 'raum', du: 0, sitze: [], modus: { art: 'tag', datum: '2026-12-24', regeln: ['x'] } }).modus.regeln.length, 2);
-  const hand = { t: 'hand', hand: 1, art: 'stufe', angebote: [{ art: 'weg', id: 'q', weg: 'a', stufe: 3 }], startkarten: 0, stufe: 4, neuMischen: 2, rest: 25 };
+  const hand = { t: 'hand', hand: 1, art: 'stufe', angebote: [{ art: 'weg', id: 'q', weg: 'a', stufe: 3 }], startkarten: 0, stufe: 4, neuMischen: 2, merken: 3, verbannen: 1, rest: 25 };
   assert.ok(liesVomGastgeber(hand)); assert.equal(liesVomGastgeber({ ...hand, angebote: [{ art: 'weg', id: 'klingen', weg: 'a', stufe: 3 }] }), null);
+  assert.equal(liesVomGastgeber({ ...hand, gemerkt: 0 }).gemerkt, 0); assert.equal(liesVomGastgeber({ ...hand, merken: -1 }), null);
+  assert.ok(liesVomGast({ t: 'merke', hand: 1, i: 2 })); assert.equal(liesVomGast({ t: 'verbanne', hand: 1, i: 3 }), null); assert.equal(liesVomGast({ t: 'merke', hand: 'x', i: 0 }), null);
+  const wehr = liesVomGast({ t: 'held', held: 'liss', gekauft: { waffe: 99, schaerfe: 1e9 } }); assert.ok(!wehr || (!(wehr.gekauft.waffe > 2) && !(wehr.gekauft.schaerfe > 4)));
 });
 
 test('Zufälliger Unsinn bringt die Prüfung nie zum Absturz', () => {

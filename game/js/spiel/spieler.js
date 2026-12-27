@@ -6,20 +6,23 @@
 // Aktionen), merkt sich seinen Verursacher in `von` und läuft später wieder in dessen Namen.
 
 import { HELDEN } from '../daten/helden.js';
+import { mitWaffe, MAX_SCHAERFE } from '../daten/waffen.js';
 import { werteFuer } from './aufstieg.js';
 import { neuerHeld } from './held.js';
 
-const EIGENES = ['p', 'held', 'stats', 'faehigkeiten', 'wege', 'passive', 'evo', 'cds', 'zusatz', 'klingenWinkel', 'klingen', 'strahlen', 'lichter', 'spur', 'bluete', 'bund', 'bundTakt', 'chorKills', 'stufenOffen', 'segenOffen', 'startkarten', 'neuMischen'];
+const EIGENES = ['p', 'held', 'stats', 'faehigkeiten', 'wege', 'passive', 'evo', 'cds', 'zusatz', 'klingenWinkel', 'klingen', 'strahlen', 'lichter', 'spur', 'bluete', 'bund', 'bundTakt', 'chorKills', 'stufenOffen', 'segenOffen', 'startkarten', 'neuMischen', 'merken', 'verbannen', 'gemerkt', 'verbannt'];
 export const MAX_SPIELER = 4;
+/** So oft darf jeder in einem Lauf eine Karte merken und eine verbannen. */
+const KARTENGUNST = 3;
 
 export function verbindeSpieler(G) {
   for (const k of EIGENES) Object.defineProperty(G, k, { get() { return this.ich[k]; }, set(v) { this.ich[k] = v; } });
 }
 
-/** wer: { name, gekauft } überschreibt online den Namen und die Käufe im Sonnenschrein. */
+/** wer: { name, gekauft } überschreibt online den Namen und die Ausrüstung aus dem Sonnenschrein (Käufe, dazu waffe und schaerfe). */
 export function neuerSpieler(G, heldId, nr, wer = {}) {
-  const held = HELDEN.find((h) => h.id === heldId);
-  const s = { nr, held, name: wer.name || held.name.split(' ')[0], gekauft: wer.gekauft || [G.gekauft].flat()[nr] || [G.gekauft].flat()[0], weg: false, waehlt: false, faehigkeiten: { held: 1, q: 1, r: 1 }, wege: { q: null, r: null }, passive: {}, evo: {}, bund: {}, bundTakt: 0, relikte: {}, reliktOffen: 0, begleiter: null, eiOffen: 0, schildIn: 0, donnerIn: 2, sternIn: 0, blut: 0, sonneWeg: false, kraft: null, cds: {}, zusatz: 0, klingenWinkel: 0, klingen: [], strahlen: [], lichter: [], spur: [], bluete: null, chorKills: 0, stufenOffen: 0, segenOffen: 0, startkarten: 0, schaden: 0, gerettet: 0 };
+  const gekauft = wer.gekauft || [G.gekauft].flat()[nr] || [G.gekauft].flat()[0], held = mitWaffe(HELDEN.find((h) => h.id === heldId), gekauft.waffe);
+  const s = { nr, held, name: wer.name || held.name.split(' ')[0], gekauft, schaerfe: Math.min(MAX_SCHAERFE, gekauft.schaerfe || 0), merken: KARTENGUNST, verbannen: KARTENGUNST, gemerkt: null, verbannt: {}, weg: false, waehlt: false, faehigkeiten: { held: 1, q: 1, r: 1 }, wege: { q: null, r: null }, passive: {}, evo: {}, bund: {}, bundTakt: 0, relikte: {}, reliktOffen: 0, begleiter: null, eiOffen: 0, schildIn: 0, donnerIn: 2, sternIn: 0, blut: 0, sonneWeg: false, kraft: null, cds: {}, zusatz: 0, klingenWinkel: 0, klingen: [], strahlen: [], lichter: [], spur: [], bluete: null, chorKills: 0, stufenOffen: 0, segenOffen: 0, startkarten: 0, schaden: 0, gerettet: 0 };
   s.stats = werteFuer(G, s); s.neuMischen = s.stats.reroll;
   s.p = neuerHeld(s.stats); s.p.von = s;
   return s;

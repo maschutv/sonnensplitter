@@ -2,7 +2,21 @@
 
 Das Programm ist nicht signiert. Windows warnt deshalb beim ersten Start: „Weitere Informationen“ → „Trotzdem ausführen“.
 
-![Aschegrund](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/aschegrund.jpg)
+![Titanenjagd](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/titan.jpg)
+
+## Neu in 1.7.0
+- **Titanenjagd:** Eine neue Spielart mit drei neuen Riesengegnern: Karrak, Ysmir und Korvath. Wähle an den Titanensteinen deine Beute und den Lohn, wecke sie mit Prüfungen und erlege drei am Stück
+- **Acht neue Waffen:** Jeder Held hat jetzt drei Waffen, die sich ganz verschieden spielen. Bram schwingt Kettenstern oder Zwillingsäxte, Liss führt Speer oder Bogen, Oona Peitsche oder Bienenkorb, Tikk Dampfwerfer oder Schienengewehr
+- **Sternerz:** Schlag leuchtende Erzadern auf und besiege Alphawesen und Nachtfürsten. Mit dem Erz schmiedest und schärfst du deine Waffen im Sonnenschrein
+- **Karten merken und verbannen:** Je dreimal im Lauf. Gemerkte Karten kommen in der nächsten Hand wieder, verbannte nie mehr (Tasten F und X)
+- **Zugabe:** Nach dem Sieg öffnet sich neben dem Sonnentor ein Nachtriss. Kämpf dort weiter, solange du kannst. Der Sieg ist dir sicher
+- **Regler für Effekte:** In den Einstellungen stellst du ein, wie viele Funken und Blitze du sehen willst. Warnflächen bleiben immer sichtbar
+- **Vier neue Erfolge,** jetzt sind es 24
+- Online brauchen alle Mitspieler die neue Version
+
+| Titanenjagd | Waffen im Sonnenschrein |
+|---|---|
+| ![Titanenjagd](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/titanenjagd.jpg) | ![Waffen](https://raw.githubusercontent.com/maschutv/sonnensplitter/main/docs/bilder/waffen.jpg) |
 
 ## Neu in 1.6.0
 - **Neues Aussehen:** Alle drei Welten sind neu gemalt. Ruhige Farbflächen mit Pinselrändern, dichte Grasfelder, buschige Bäume, große Felsketten, Wasser mit Schaum am Ufer und warmes Licht

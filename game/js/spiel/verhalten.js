@@ -229,6 +229,9 @@ export const VERHALTEN = {
     return STEHT;
   },
 
+  /** Erzader: steht einfach da. */
+  ruht: () => STEHT,
+
   /** Schatzdieb: läuft davon, schlägt Haken und meidet den Rand; bei jedem größeren Treffer verliert er Staub. */
   flieht(G, e, dt, dx, dy, d) {
     if (e.hp < (e.marke ?? e.maxHp) - e.maxHp * 0.12) { e.marke = e.hp; G.beute.push({ art: 'muenze', wert: 1, x: e.x, y: e.y, vx: rnd(-3, 3), vy: rnd(-3, 3), t: 0 }); }

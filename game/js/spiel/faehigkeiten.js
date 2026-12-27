@@ -4,7 +4,7 @@
 import { rnd, TAU, pick } from '../core/util.js';
 import { FAEHIGKEITEN } from '../daten/ausbau.js';
 import { emit, wucht, treffer, flaeche, schuss, zone, spaeter, heile } from './kampf.js';
-import { kette } from './held.js';
+import { kette } from './angriffe.js';
 import { als } from './spieler.js';
 
 const ZONEN_VOLL = 45; // Bündnisse legen keine weiteren Flächen, wenn schon so viele liegen
